@@ -40,9 +40,7 @@ function fillStep1() {
   fireEvent.input(screen.getByLabelText("Име"), { target: { value: "Иван" } });
   fireEvent.input(screen.getByLabelText("Фамилия"), { target: { value: "Иванов" } });
   fireEvent.input(screen.getByLabelText("Телефон"), { target: { value: "0888123456" } });
-  // Card payment is hidden for now, so cash on delivery is the only payment
-  // method and email is optional (see emailRequired in CheckoutForm).
-  fireEvent.input(screen.getByLabelText("Имейл (незадължително)"), { target: { value: "ivan@example.com" } });
+  fireEvent.input(screen.getByLabelText("Имейл"), { target: { value: "ivan@example.com" } });
 }
 
 // SearchableSelect opens its option list on focus and selects via a plain

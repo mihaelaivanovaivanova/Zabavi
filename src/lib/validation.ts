@@ -12,12 +12,9 @@ export const checkoutSchema = z
       .string()
       .trim()
       .regex(/^(\+359|0)[0-9]{8,9}$/, "Въведи валиден български телефонен номер (08, 09 или 07, последвано от 7 цифри)."),
-    email: z
-      .string()
-      .trim()
-      .email("Въведи валиден имейл адрес.")
-      .optional()
-      .or(z.literal("")),
+    // Always required (not just for card payment): the order confirmation
+    // email is the only confirmation a cash-on-delivery customer gets.
+    email: z.string().trim().min(1, "Имейл е задължителен.").email("Въведи валиден имейл адрес."),
     address: z.string().trim().optional(),
     city: z.string().trim().optional(),
     postalCode: z.string().trim().optional(),
@@ -96,11 +93,6 @@ export const checkoutSchema = z
     // courier at the door, same gating as smisul.bg's PaymentService.
     if (values.paymentMethod === "cash_on_delivery" && values.deliveryMethod === "box_now") {
       ctx.addIssue({ code: "custom", path: ["paymentMethod"], message: "Наложен платеж не е наличен за доставка с BOX NOW." });
-    }
-
-    // iCard's IPGPurchase requires the cardholder's email.
-    if (values.paymentMethod === "card_icard" && !values.email) {
-      ctx.addIssue({ code: "custom", path: ["email"], message: "Имейл е задължителен за плащане с карта." });
     }
   });
 

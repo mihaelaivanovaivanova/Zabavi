@@ -6,11 +6,9 @@ import type { CheckoutFormValues } from "@/lib/validation";
 export function CustomerInfoStep({
   register,
   errors,
-  emailRequired,
 }: {
   register: UseFormRegister<CheckoutFormValues>;
   errors: FieldErrors<CheckoutFormValues>;
-  emailRequired: boolean;
 }) {
   return (
     <div className="space-y-6">
@@ -21,12 +19,7 @@ export function CustomerInfoStep({
         <InputField label="Фамилия" {...register("lastName")} error={errors.lastName?.message} />
       </div>
       <PhoneField registration={register("phone")} error={errors.phone?.message} />
-      <InputField
-        label={emailRequired ? "Имейл" : "Имейл (незадължително)"}
-        type="email"
-        {...register("email")}
-        error={errors.email?.message}
-      />
+      <InputField label="Имейл" type="email" {...register("email")} error={errors.email?.message} />
     </div>
   );
 }

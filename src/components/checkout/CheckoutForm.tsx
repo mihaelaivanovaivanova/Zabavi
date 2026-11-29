@@ -230,7 +230,7 @@ export function CheckoutForm() {
         <StepIndicator currentStep={step} />
 
         {step === 1 ? (
-          <CustomerInfoStep register={register} errors={errors} emailRequired={paymentMethod === "card_icard"} />
+          <CustomerInfoStep register={register} errors={errors} />
         ) : null}
 
         {step === 2 ? (

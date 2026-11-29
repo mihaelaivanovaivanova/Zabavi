@@ -6,7 +6,7 @@ const validInput = {
   firstName: "Иван",
   lastName: "Иванов",
   phone: "0888123456",
-  email: "",
+  email: "ivan@example.com",
   address: "ул. Примерна 1",
   city: "София",
   postalCode: "1000",
@@ -20,6 +20,11 @@ describe("checkoutSchema", () => {
   it("accepts a valid Bulgarian checkout payload", () => {
     const result = checkoutSchema.safeParse(validInput);
     expect(result.success).toBe(true);
+  });
+
+  it("rejects a missing email even for cash on delivery (it's the only order confirmation a COD customer gets)", () => {
+    const result = checkoutSchema.safeParse({ ...validInput, email: "" });
+    expect(result.success).toBe(false);
   });
 
   it("rejects an invalid phone number", () => {
