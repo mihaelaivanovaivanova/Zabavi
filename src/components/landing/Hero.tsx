@@ -10,7 +10,7 @@ import { PaymentBadges } from "@/components/landing/PaymentBadges";
 import { StickyBuyBar } from "@/components/landing/StickyBuyBar";
 import { TrustBadges } from "@/components/landing/TrustBadges";
 import { VariantPriceCard } from "@/components/landing/VariantPriceCard";
-import { product, testimonials } from "@/config/site";
+import { product, testimonials, visibleVariantIds } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
 import { useCart } from "@/lib/CartContext";
 import { useKits } from "@/lib/useKits";
@@ -19,9 +19,10 @@ import { useSelectedVariant } from "@/lib/SelectedVariantContext";
 export function Hero() {
   const { selectedVariantId: activeVariantId, setSelectedVariantId: setActiveVariantId } = useSelectedVariant();
   const [quantity, setQuantity] = useState(1);
+  const tabVariants = product.variants.filter((variant) => visibleVariantIds.includes(variant.id));
   const activeIndex = Math.max(
     0,
-    product.variants.findIndex((variant) => variant.id === activeVariantId),
+    tabVariants.findIndex((variant) => variant.id === activeVariantId),
   );
   const { kits } = useKits();
   const activeKit = kits.find((kit) => kit.variantId === activeVariantId);
@@ -31,6 +32,7 @@ export function Hero() {
       kits.find((kit) => kit.variantId === variant.id),
     ),
   );
+  const resolvedTabVariants = resolvedVariants.filter((variant) => visibleVariantIds.includes(variant.id));
 
   const galleryImages = activeKit
     ? [...(activeKit.coverImage ? [activeKit.coverImage] : []), ...activeKit.gallery].map((image) => ({
@@ -113,11 +115,11 @@ export function Hero() {
               aria-hidden="true"
               className="absolute inset-y-1 left-1 rounded-full bg-burgundy-800 transition-transform duration-300 ease-in-out"
               style={{
-                width: `calc((100% - 0.5rem) / ${product.variants.length})`,
+                width: `calc((100% - 0.5rem) / ${tabVariants.length})`,
                 transform: `translateX(${activeIndex * 100}%)`,
               }}
             />
-            {resolvedVariants.map((variant) => (
+            {resolvedTabVariants.map((variant) => (
               <button
                 key={variant.id}
                 type="button"

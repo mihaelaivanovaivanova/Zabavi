@@ -56,6 +56,19 @@ describe("calculateTotals", () => {
     expect(card).toEqual({ subtotalEur: 25, shippingEur: 0, codFeeEur: 0, totalEur: 25, isPriceConfirmed: true });
   });
 
+  it("suppresses the cash-on-delivery fee when includeCodFee is false, without touching its configured amount", async () => {
+    vi.stubEnv("COD_FEE_EUR", "0.75");
+    const lookup = () => 25;
+
+    const result = await calculateTotals([{ productSlug: "test-product", variantId: "standard", quantity: 1 }], {
+      priceLookup: lookup,
+      paymentMethod: "cash_on_delivery",
+      includeCodFee: false,
+    });
+
+    expect(result).toEqual({ subtotalEur: 25, shippingEur: 0, codFeeEur: 0, totalEur: 25, isPriceConfirmed: true });
+  });
+
   it("looks up the admin-configured shipping price for the given delivery method", async () => {
     await saveShippingPrices({ box_now: 2.5, courier: 0, speedy_office: 1.2, speedy_locker: 1.2 });
     const lookup = () => 25;

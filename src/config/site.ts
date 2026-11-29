@@ -240,6 +240,26 @@ export const paymentMethods: PaymentMethodOption[] = [
   },
 ];
 
+/**
+ * Temporary checkout toggles for the current test phase: card payment is
+ * hidden (only cash on delivery is offered) and its surcharge stops being
+ * charged while hidden. Neither the iCard integration nor the admin's
+ * configurable COD fee is removed — flip these back to `true` to restore
+ * both once ready.
+ */
+export const checkoutFeatureFlags = {
+  cardPaymentEnabled: false,
+  codFeeEnabled: false,
+  boxNowEnabled: false,
+};
+
+/**
+ * Temporary: only this kit's tab is shown on the landing page's variant
+ * picker for now. The other variant stays fully configured (admin pricing,
+ * checkout, cart) — add its id back here to show it again.
+ */
+export const visibleVariantIds: readonly string[] = ["christmas-magic"];
+
 export interface FaqItem {
   question: string;
   answer: string;

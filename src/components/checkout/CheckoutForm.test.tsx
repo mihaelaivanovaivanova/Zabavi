@@ -40,7 +40,9 @@ function fillStep1() {
   fireEvent.input(screen.getByLabelText("Име"), { target: { value: "Иван" } });
   fireEvent.input(screen.getByLabelText("Фамилия"), { target: { value: "Иванов" } });
   fireEvent.input(screen.getByLabelText("Телефон"), { target: { value: "0888123456" } });
-  fireEvent.input(screen.getByLabelText("Имейл"), { target: { value: "ivan@example.com" } });
+  // Card payment is hidden for now, so cash on delivery is the only payment
+  // method and email is optional (see emailRequired in CheckoutForm).
+  fireEvent.input(screen.getByLabelText("Имейл (незадължително)"), { target: { value: "ivan@example.com" } });
 }
 
 // SearchableSelect opens its option list on focus and selects via a plain
@@ -51,17 +53,12 @@ async function selectFromSearchableSelect(labelText: string, optionName: string)
   fireEvent.click(option);
 }
 
-async function selectBoxNowLocker() {
-  await selectFromSearchableSelect("Град", "София");
-  await selectFromSearchableSelect("Автомат", "Тест локер — бул. Тест 1");
-}
-
-// box_now only ever pairs with card_icard (the other payment method, cash on
-// delivery, is blocked for BOX NOW) — and card_icard always requires a
-// billing address regardless of delivery method, so this fills that in too.
-async function fillBoxNowBillingAddress() {
+// Courier (the default delivery method while card payment is hidden) collects
+// its own address, which doubles as the billing address — no separate
+// billing section needed.
+async function fillCourierAddress() {
   await selectFromSearchableSelect("Населено място", "гр. Варна (общ. Варна, обл. Варна)");
-  fireEvent.input(screen.getByLabelText("Адрес"), { target: { value: "ул. Примерна 1" } });
+  fireEvent.input(screen.getByLabelText("Адрес за доставка"), { target: { value: "ул. Примерна 1" } });
 }
 
 beforeEach(() => {
@@ -121,13 +118,17 @@ describe("CheckoutForm — wizard", () => {
       </CartProvider>,
     );
 
-    await waitFor(() => expect(window.localStorage.getItem("zabavi-cart")).not.toBeNull());
+    // Waits for the cart's async hydration from localStorage to actually land
+    // in the form (not just for localStorage to already hold it, which is
+    // true from the first render here and wouldn't prove hydration ran) —
+    // otherwise clearCart() on submit can race a still-pending hydration
+    // read and have it restore the item right after.
+    await waitFor(() => expect(screen.getByText("Магията на Коледа")).toBeInTheDocument());
     fillStep1();
 
     fireEvent.click(screen.getByRole("button", { name: "Напред" }));
-    await waitFor(() => expect(screen.getByLabelText("Град")).toBeInTheDocument());
-    await selectBoxNowLocker();
-    await fillBoxNowBillingAddress();
+    await waitFor(() => expect(screen.getByLabelText("Населено място")).toBeInTheDocument());
+    await fillCourierAddress();
 
     fireEvent.click(screen.getByRole("button", { name: "Напред" }));
     await waitFor(() => expect(screen.getByText("Преглед на поръчката")).toBeInTheDocument());
@@ -163,13 +164,17 @@ describe("CheckoutForm — wizard", () => {
       </CartProvider>,
     );
 
-    await waitFor(() => expect(window.localStorage.getItem("zabavi-cart")).not.toBeNull());
+    // Waits for the cart's async hydration from localStorage to actually land
+    // in the form (not just for localStorage to already hold it, which is
+    // true from the first render here and wouldn't prove hydration ran) —
+    // otherwise clearCart() on submit can race a still-pending hydration
+    // read and have it restore the item right after.
+    await waitFor(() => expect(screen.getByText("Магията на Коледа")).toBeInTheDocument());
     fillStep1();
 
     fireEvent.click(screen.getByRole("button", { name: "Напред" }));
-    await waitFor(() => expect(screen.getByLabelText("Град")).toBeInTheDocument());
-    await selectBoxNowLocker();
-    await fillBoxNowBillingAddress();
+    await waitFor(() => expect(screen.getByLabelText("Населено място")).toBeInTheDocument());
+    await fillCourierAddress();
 
     fireEvent.click(screen.getByRole("button", { name: "Напред" }));
     await waitFor(() => expect(screen.getByText("Преглед на поръчката")).toBeInTheDocument());

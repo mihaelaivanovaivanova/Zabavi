@@ -5,8 +5,8 @@ import { DeliveryAndPaymentStep } from "@/components/checkout/DeliveryAndPayment
 import type { CheckoutFormValues } from "@/lib/validation";
 
 const DEFAULT_VALUES = {
-  deliveryMethod: "box_now",
-  paymentMethod: "card_icard",
+  deliveryMethod: "courier",
+  paymentMethod: "cash_on_delivery",
   boxNowLockerId: "",
   boxNowLockerAddressLine1: "",
   boxNowLockerPostalCode: "",
@@ -54,25 +54,16 @@ describe("DeliveryAndPaymentStep", () => {
     expect(headings.indexOf("Начин на плащане")).toBeLessThan(headings.indexOf("Начин на доставка"));
   });
 
-  it("disables the BOX NOW delivery option while cash on delivery is selected", () => {
-    render(<Harness initial={{ paymentMethod: "cash_on_delivery", deliveryMethod: "speedy_office" }} />);
+  it("hides BOX NOW from the delivery method list while checkoutFeatureFlags.boxNowEnabled is off", () => {
+    render(<Harness />);
 
-    expect(screen.getByRole("radio", { name: /BOX NOW/ })).toBeDisabled();
+    expect(screen.queryByRole("radio", { name: /BOX NOW/ })).not.toBeInTheDocument();
   });
 
   it("does not disable the cash-on-delivery payment option regardless of the current delivery method", () => {
-    render(<Harness initial={{ deliveryMethod: "box_now" }} />);
+    render(<Harness initial={{ deliveryMethod: "speedy_office" }} />);
 
     expect(screen.getByRole("radio", { name: /Наложен платеж/ })).not.toBeDisabled();
-  });
-
-  it("switches the delivery method away from BOX NOW when cash on delivery is chosen", () => {
-    render(<Harness />);
-
-    fireEvent.click(screen.getByRole("radio", { name: /Наложен платеж/ }));
-
-    expect(screen.getByRole("radio", { name: /BOX NOW/ })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: /BOX NOW/ })).toBeDisabled();
   });
 
   it("does not show the invoice company/VAT fields until 'Искам фактура' is checked", () => {
@@ -92,17 +83,24 @@ describe("DeliveryAndPaymentStep", () => {
     expect(screen.queryByRole("heading", { name: "Адрес за фактуриране" })).not.toBeInTheDocument();
   });
 
-  it("shows a billing address section for BOX NOW once an invoice is requested", () => {
-    render(<Harness initial={{ deliveryMethod: "box_now", paymentMethod: "cash_on_delivery" }} />);
+  it("shows a billing address section for a non-courier delivery once an invoice is requested", () => {
+    render(<Harness initial={{ deliveryMethod: "speedy_office" }} />);
 
     expect(screen.queryByRole("heading", { name: "Адрес за фактуриране" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: /Искам фактура/ }));
     expect(screen.getByRole("heading", { name: "Адрес за фактуриране" })).toBeInTheDocument();
   });
 
-  it("shows a billing address section for BOX NOW with card payment regardless of the invoice checkbox", () => {
-    render(<Harness initial={{ deliveryMethod: "box_now", paymentMethod: "card_icard" }} />);
+  it("does not show a billing address section just because card payment is selected, without the invoice checkbox", () => {
+    render(<Harness initial={{ deliveryMethod: "speedy_office", paymentMethod: "card_icard" }} />);
 
-    expect(screen.getByRole("heading", { name: "Адрес за фактуриране" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Адрес за фактуриране" })).not.toBeInTheDocument();
+  });
+
+  it("hides the card payment option, leaving only cash on delivery, while checkoutFeatureFlags.cardPaymentEnabled is off", () => {
+    render(<Harness />);
+
+    expect(screen.queryByRole("radio", { name: /Карта/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Наложен платеж/ })).toBeInTheDocument();
   });
 });

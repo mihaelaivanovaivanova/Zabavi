@@ -68,9 +68,19 @@ describe("Hero — add to cart", () => {
   });
 
   it("adds whichever variant is currently selected", async () => {
-    renderHero();
+    // "Извън очертанията" is hidden from the tab picker for now (see
+    // visibleVariantIds), so selection is driven directly through
+    // SelectedVariantProvider here instead of clicking its (absent) tab —
+    // the underlying add-to-cart behavior for a non-default variant must
+    // still work once that kit is shown again.
+    render(
+      <CartProvider>
+        <SelectedVariantProvider defaultVariantId="calm-moments">
+          <Hero />
+        </SelectedVariantProvider>
+      </CartProvider>,
+    );
 
-    fireEvent.click(screen.getByRole("tab", { name: "Извън очертанията" }));
     fireEvent.click(screen.getByRole("button", { name: "Добави в количката" }));
 
     await waitFor(() =>
@@ -78,6 +88,13 @@ describe("Hero — add to cart", () => {
         variantId: "calm-moments",
       }),
     );
+  });
+
+  it("hides every variant tab except the ones listed in visibleVariantIds", () => {
+    renderHero();
+
+    expect(screen.getByRole("tab", { name: /Магията на Коледа/ })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Извън очертанията/ })).not.toBeInTheDocument();
   });
 
   it("adds the quantity selected on the price card, not always 1", async () => {

@@ -7,7 +7,7 @@ import { calculateTotals } from "@/domain/cart/calculateTotals";
 import { transitionOrderStatus } from "@/domain/order/orderStatusService";
 import { getPaymentProvider } from "@/infrastructure/payments/getPaymentProvider";
 import { orderRepository } from "@/infrastructure/repositories/orderRepository";
-import { product } from "@/config/site";
+import { checkoutFeatureFlags, product } from "@/config/site";
 import type { OrderDraft } from "@/domain/order/types";
 import { PaymentProviderError } from "@/domain/payment/types";
 import { InvalidOrderStatusTransitionError } from "@/domain/order/orderStatusService";
@@ -44,7 +44,11 @@ export async function POST(request: Request) {
 
   const totals = await calculateTotals(
     [{ productSlug: product.slug, variantId: values.variantId, quantity: values.quantity }],
-    { paymentMethod: values.paymentMethod, deliveryMethod: values.deliveryMethod },
+    {
+      paymentMethod: values.paymentMethod,
+      deliveryMethod: values.deliveryMethod,
+      includeCodFee: checkoutFeatureFlags.codFeeEnabled,
+    },
   );
 
   let shippingDetails: ShippingDetails;

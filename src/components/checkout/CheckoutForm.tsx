@@ -13,7 +13,7 @@ import { OrderReviewStep } from "@/components/checkout/OrderReviewStep";
 import { ICardPaymentWidget } from "@/components/checkout/ICardPaymentWidget";
 import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
 import { checkoutSchema, type CheckoutFormValues } from "@/lib/validation";
-import { product } from "@/config/site";
+import { checkoutFeatureFlags, product } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
 import { useCart } from "@/lib/CartContext";
 import { useKits } from "@/lib/useKits";
@@ -79,14 +79,19 @@ export function CheckoutForm() {
       address: "",
       city: "",
       postalCode: "",
-      deliveryMethod: "box_now",
+      // box_now can't pair with cash on delivery (see handlePaymentMethodChange
+      // in DeliveryAndPaymentStep) and is hidden outright for now anyway (see
+      // checkoutFeatureFlags), so it's only a valid default alongside card
+      // payment.
+      deliveryMethod:
+        checkoutFeatureFlags.cardPaymentEnabled && checkoutFeatureFlags.boxNowEnabled ? "box_now" : "courier",
       boxNowLockerId: "",
       boxNowLockerAddressLine1: "",
       boxNowLockerPostalCode: "",
       speedyOfficeId: "",
       speedyOfficeLabel: "",
       speedyOfficeCity: "",
-      paymentMethod: "card_icard",
+      paymentMethod: checkoutFeatureFlags.cardPaymentEnabled ? "card_icard" : "cash_on_delivery",
       wantsInvoice: false,
       invoiceCompany: "",
       invoiceVatNumber: "",

@@ -20,6 +20,8 @@ export interface CalculateTotalsOptions {
   /** Looked up via `shippingPricesService.ts` — `0` (free) until the admin sets a real price for that method. */
   deliveryMethod?: DeliveryMethodId;
   priceLookup?: VariantPriceLookup;
+  /** Lets a caller suppress the COD surcharge without touching its calculation — defaults to applying it normally. */
+  includeCodFee?: boolean;
 }
 
 const UNCONFIRMED_TOTALS: OrderTotals = {
@@ -56,7 +58,8 @@ export async function calculateTotals(
   }
 
   const shippingEur = options.deliveryMethod ? await getShippingPriceFor(options.deliveryMethod) : 0;
-  const codFeeEur = options.paymentMethod === "cash_on_delivery" ? await getCodFeeEur() : 0;
+  const codFeeEur =
+    options.paymentMethod === "cash_on_delivery" && options.includeCodFee !== false ? await getCodFeeEur() : 0;
 
   return {
     subtotalEur,

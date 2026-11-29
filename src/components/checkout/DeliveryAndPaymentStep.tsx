@@ -4,7 +4,7 @@ import { InputField } from "@/components/ui/Field";
 import { AddressFields } from "@/components/checkout/AddressFields";
 import { BoxNowLockerPicker, type BoxNowSelection } from "@/components/checkout/BoxNowLockerPicker";
 import { SpeedyOfficePicker } from "@/components/checkout/SpeedyOfficePicker";
-import { deliveryMethods, paymentMethods } from "@/config/site";
+import { checkoutFeatureFlags, deliveryMethods, paymentMethods } from "@/config/site";
 import { formatEur } from "@/lib/format";
 import type { CheckoutFormValues } from "@/lib/validation";
 import type { ShippingPrices } from "@/infrastructure/settings/shippingPricesService";
@@ -48,6 +48,18 @@ export function DeliveryAndPaymentStep({
 
   const paymentRegistration = register("paymentMethod");
 
+  // Card payment is hidden for now (see checkoutFeatureFlags) — only cash on
+  // delivery is offered, without removing the iCard payment method itself.
+  const visiblePaymentMethods = checkoutFeatureFlags.cardPaymentEnabled
+    ? paymentMethods
+    : paymentMethods.filter((method) => method.id !== "card_icard");
+
+  // BOX NOW is hidden for now (see checkoutFeatureFlags) — the carrier
+  // integration itself isn't touched, just its entry in this list.
+  const visibleDeliveryMethods = checkoutFeatureFlags.boxNowEnabled
+    ? deliveryMethods
+    : deliveryMethods.filter((method) => method.id !== "box_now");
+
   function handlePaymentMethodChange(nextPaymentMethod: string) {
     // BOX NOW's locker network has no courier at the door to collect cash,
     // so it can't pair with cash on delivery — move off it automatically
@@ -70,7 +82,7 @@ export function DeliveryAndPaymentStep({
         <h2 className="text-lg font-semibold text-ink-900">Начин на плащане</h2>
         <fieldset className="flex flex-col gap-3">
           <legend className="sr-only">Начин на плащане</legend>
-          {paymentMethods.map((method) => (
+          {visiblePaymentMethods.map((method) => (
             <label
               key={method.id}
               className="flex items-start gap-3 rounded-xl border border-lavender-200 bg-paper-50 px-4 py-3 cursor-pointer"
@@ -106,7 +118,7 @@ export function DeliveryAndPaymentStep({
         <h2 className="text-lg font-semibold text-ink-900">Начин на доставка</h2>
         <fieldset className="flex flex-col gap-3">
           <legend className="sr-only">Начин на доставка</legend>
-          {deliveryMethods.map((method) => {
+          {visibleDeliveryMethods.map((method) => {
             const priceEur = shippingPrices?.[method.id] ?? 0;
             // BOX NOW has no courier at the door to collect cash, so it
             // can't be chosen while cash on delivery is the payment method.
@@ -204,9 +216,10 @@ export function DeliveryAndPaymentStep({
       {/* A courier delivery already collects a street address above, which
           doubles as the billing address — no separate section needed there.
           Every other delivery method has no address of its own, so one is
-          collected here whenever card_icard needs it for iCard, or an
-          invoice was requested. */}
-      {deliveryMethod !== "courier" && (paymentMethod === "card_icard" || wantsInvoice) ? (
+          collected here only once an invoice was requested (card_icard also
+          used to require it for iCard, but card payment is hidden for now —
+          see checkoutFeatureFlags). */}
+      {deliveryMethod !== "courier" && wantsInvoice ? (
         <AddressFields register={register} errors={errors} watch={watch} setValue={setValue} title="Адрес за фактуриране" />
       ) : null}
     </div>
