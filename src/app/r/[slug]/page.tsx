@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import QRCode from "qrcode";
 import { Section } from "@/components/ui/Section";
-import { LessonAccessQr } from "@/components/kit/LessonAccessQr";
+import { LessonAccessQr, type LessonSlot } from "@/components/kit/LessonAccessQr";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = { title: "Видео уроци" };
@@ -14,6 +14,22 @@ const TEST_KIT_NAMES: Record<string, string> = {
   "izvun-ochertaniyata": "Извън очертанията",
   "zimni-momenti": "Зимни моменти",
 };
+
+// Per-kit lesson videos (Bunny Stream iframe embed URLs) — unset slots show
+// a "coming soon" placeholder instead. Fill these in as clips are uploaded.
+const TEST_LESSON_VIDEOS: Record<string, (string | undefined)[]> = {
+  "magiyata-na-koleda-7k4p9m": [
+    "https://player.mediadelivery.net/embed/826366/96ab7d36-228a-4c7b-8d3c-b9488dec4fa4?autoplay=true&loop=false&muted=true&preload=true&responsive=true",
+    undefined,
+    undefined,
+    undefined,
+  ],
+};
+
+function lessonsForSlug(slug: string): LessonSlot[] {
+  const videos = TEST_LESSON_VIDEOS[slug] ?? [undefined, undefined, undefined, undefined];
+  return videos.map((embedUrl, index) => ({ title: `Урок ${index + 1}`, embedUrl }));
+}
 
 export default function LessonAccessPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
@@ -35,5 +51,5 @@ async function LessonAccessContent({ params }: { params: Promise<{ slug: string 
   const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, width: 280 });
   const kitName = TEST_KIT_NAMES[slug] ?? "Комплект";
 
-  return <LessonAccessQr kitName={kitName} slug={slug} url={url} qrSvg={qrSvg} />;
+  return <LessonAccessQr kitName={kitName} slug={slug} url={url} qrSvg={qrSvg} lessons={lessonsForSlug(slug)} />;
 }
