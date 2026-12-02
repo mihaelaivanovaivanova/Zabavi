@@ -8,10 +8,15 @@ export const checkoutSchema = z
     variantId: z.enum(variantIds),
     firstName: z.string().trim().min(2, "Въведи име.").max(60, "Името е твърде дълго."),
     lastName: z.string().trim().min(2, "Въведи фамилия.").max(60, "Фамилията е твърде дълга."),
+    // The field itself collects just the national number without the trunk
+    // "0" (the UI already shows a fixed "+359" prefix ahead of it), but a
+    // pasted "0888…" or "+359888…" value is still accepted and normalized
+    // below to the "0888…" shape everything downstream already expects.
     phone: z
       .string()
       .trim()
-      .regex(/^(\+359|0)[0-9]{8,9}$/, "Въведи валиден български телефонен номер (08, 09 или 07, последвано от 7 цифри)."),
+      .regex(/^(\+359|0)?[0-9]{8,9}$/, "Въведи валиден български телефонен номер (8, 9 или 7, последвано от 7 цифри).")
+      .transform((value) => (/^[0-9]{8,9}$/.test(value) ? `0${value}` : value)),
     // Always required (not just for card payment): the order confirmation
     // email is the only confirmation a cash-on-delivery customer gets.
     email: z.string().trim().min(1, "Имейл е задължителен.").email("Въведи валиден имейл адрес."),

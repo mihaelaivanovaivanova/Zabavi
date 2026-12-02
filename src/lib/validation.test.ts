@@ -32,6 +32,18 @@ describe("checkoutSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("accepts a phone number without the leading trunk 0 (the UI already shows a fixed +359 prefix) and normalizes it to the 0… shape", () => {
+    const result = checkoutSchema.safeParse({ ...validInput, phone: "888123456" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.phone).toBe("0888123456");
+  });
+
+  it("still accepts a pasted +359… phone number unchanged", () => {
+    const result = checkoutSchema.safeParse({ ...validInput, phone: "+359888123456" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.phone).toBe("+359888123456");
+  });
+
   it("rejects a postal code that is not 4 digits", () => {
     const result = checkoutSchema.safeParse({ ...validInput, postalCode: "AB12" });
     expect(result.success).toBe(false);

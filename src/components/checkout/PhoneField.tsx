@@ -1,3 +1,4 @@
+import type { ChangeEvent } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { inputClasses } from "@/components/ui/Field";
 
@@ -13,10 +14,12 @@ function BulgarianFlagIcon() {
 }
 
 /**
- * Same BG-flag + "+359" prefix as smisul.bg's own phone field — purely
- * decorative; the underlying input keeps accepting either "0888…" or
- * "+359888…" exactly as `checkoutSchema`'s phone regex already does, so
- * nothing downstream (speedyApiClient, orderEmails, …) needs to change.
+ * Same BG-flag + "+359" prefix as smisul.bg's own phone field. Since that
+ * prefix already supplies the country code, a leading trunk "0" (if typed
+ * or pasted, e.g. "0888…") is stripped live so the field always displays
+ * just the national number — `checkoutSchema` then normalizes it back to
+ * the "0888…" shape everything downstream (speedyApiClient, orderEmails,
+ * …) already expects. A pasted "+359888…" value is left untouched.
  */
 export function PhoneField({
   registration,
@@ -25,6 +28,13 @@ export function PhoneField({
   registration: UseFormRegisterReturn;
   error?: string;
 }) {
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.value.startsWith("0")) {
+      event.target.value = event.target.value.slice(1);
+    }
+    registration.onChange(event);
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={registration.name} className="text-sm font-medium text-ink-800">
@@ -39,9 +49,9 @@ export function PhoneField({
           id={registration.name}
           type="tel"
           className={`${inputClasses} flex-1`}
-          placeholder="08/09/07XXXXXXX"
           aria-invalid={Boolean(error)}
           {...registration}
+          onChange={handleChange}
         />
       </div>
       {error ? (
