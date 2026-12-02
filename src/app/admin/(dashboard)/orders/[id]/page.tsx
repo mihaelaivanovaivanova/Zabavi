@@ -212,6 +212,12 @@ async function OrderDetailSection({ id }: { id: string }) {
             trackingNumber={order.trackingNumber}
             shipmentStatus={order.shipmentStatus}
             shipmentEvents={order.shipmentEvents}
+            paymentMethod={order.paymentMethod}
+            paymentStatus={order.paymentStatus}
+            orderStatus={order.status}
+            totalEur={order.totalEur}
+            refundedAmountEur={order.refundedAmountEur}
+            gatewayTransactionReference={order.gatewayTransactionReference}
           />
         </div>
       </div>

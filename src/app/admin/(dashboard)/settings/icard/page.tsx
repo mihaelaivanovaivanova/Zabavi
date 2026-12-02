@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getICardSettingsForAdmin } from "@/infrastructure/settings/icardSettingsService";
+import { getICardProfilesForAdmin } from "@/infrastructure/settings/icardSettingsService";
 import { ICardSettingsForm } from "@/components/admin/ICardSettingsForm";
 import { SettingsNav } from "@/components/admin/SettingsNav";
 
@@ -21,7 +21,7 @@ export default function ICardSettingsPage() {
 
 async function ICardSettingsSection() {
   await connection();
-  const icard = await getICardSettingsForAdmin();
+  const icard = await getICardProfilesForAdmin();
 
   return (
     <div className="mt-8">

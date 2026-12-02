@@ -33,11 +33,13 @@ describe("getPaymentProvider", () => {
   });
 
   it("switches to the real iCard API provider once credentials are configured", async () => {
-    vi.stubEnv("ICARD_ORIGINATOR", "33");
-    vi.stubEnv("ICARD_MID", "000000000000123");
-    vi.stubEnv("ICARD_MID_NAME", "ЗАБАВЍ");
-    vi.stubEnv("ICARD_PRIVATE_KEY", "test-private-key");
-    vi.stubEnv("ICARD_IPG_PUBLIC_KEY", "test-public-key");
+    vi.stubEnv("ICARD_SANDBOX_ORIGINATOR", "33");
+    vi.stubEnv("ICARD_SANDBOX_MID", "000000000000123");
+    vi.stubEnv("ICARD_SANDBOX_MID_NAME", "ЗАБАВЍ");
+    vi.stubEnv("ICARD_SANDBOX_KEY_INDEX", "1");
+    vi.stubEnv("ICARD_SANDBOX_KEY_INDEX_RESP", "2");
+    vi.stubEnv("ICARD_SANDBOX_PRIVATE_KEY", "test-private-key");
+    vi.stubEnv("ICARD_SANDBOX_PUBLIC_KEY", "test-public-key");
 
     expect(await getPaymentProvider("card_icard")).toBeInstanceOf(ICardApiProvider);
   });

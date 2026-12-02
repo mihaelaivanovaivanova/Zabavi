@@ -69,15 +69,15 @@ npm run dev
 
 ## iCard интеграция
 
-Базирано на официалния "IPG API v3.4" наръчник на iCard (Intercard Finance AD) и организацията им на GitHub (`iCardDirect`):
+IPG API v4.5 ("IPG API BM ECommerce" наръчник), ported от smisul.bg-ъ (същото юридическо лице) — виж `src/infrastructure/payments/icard/icardApiClient.ts`, `icardSignature.ts`, `icardSettingsService.ts`:
 
-- **Вграден виджет за плащане** (не redirect към хоствана страница) — секция "IPG Payment Widget" от наръчника. Сървърът иска токен (`POST /paymentpage` с `IPGmethod=IPGPaymentToken`, `WidgetType=IPGPurchase`), после клиентът вгражда `<div id="ipg">` и зарежда `https://ipg.icard.com/js/payment-widget.js?token=...` — картодържателят въвежда данни директно в страницата, без пренасочване. Имплементирано в `src/components/checkout/ICardPaymentWidget.tsx`.
-- **Подписване на заявки**: RSA (не HMAC) — двете страни разменят публични RSA ключове при интеграция. Подписът е SHA1 хеш на конкатенираните стойности на всички полета (без `Signature`, URL-encoded по PHP-специфичен начин), RSA-подписан и base64-кодиран. Имплементирано в `src/infrastructure/payments/icard/icardSignature.ts`, с unit тестове (round-trip подпис/верификация, засечени манипулации, грешен ред на полетата, грешен публичен ключ).
-  - **Забележка**: наръчникът не показва изрично изчисление за подписа на XML отговора на `IPGPaymentToken` (само на POST заявки) — кодът прилага същия общ механизъм върху елементите на отговора (`status`, `status_msg`, `token`) по аналогия. Ако това предположение е грешно, проверката просто отказва (не приема token), никога не приема мълчешком непроверен token.
-- **Изисква адрес за фактуриране и имейл** дори при доставка с BOX NOW — `IPGPurchase` изисква `BillAddr*` и `Email` като задължителни полета, независимо от начина на доставка. Формата показва отделна секция "Адрес за фактуриране", когато е избрана BOX NOW доставка с карта.
-- **Webhook** (`src/app/api/webhooks/icard/route.ts`, `URL_Notify`) — обработва `IPGPurchaseNotify` (маркира поръчката като платена) и `IPGPurchaseRollback` (сторниране), идемпотентно през `IPG_Trnref`/`OrderID`. Отговаря с точния низ `"OK"`, както изисква наръчникът — всичко друго кара iCard да приеме нотификацията за неуспешна.
-- **Защита срещу измислени данни**: `ICardApiProvider` отказва заявка за токен, ако цената е TBD, ако липсва `CustomerIP`, адрес за фактуриране или имейл — никога не подава фиктивни стойности към iCard.
-- Изисква `ICARD_ORIGINATOR`, `ICARD_MID`, `ICARD_MID_NAME`, `ICARD_PRIVATE_KEY` (наш RSA частен ключ), `ICARD_IPG_PUBLIC_KEY` (публичният ключ на iCard) — виж `.env.example`. Разменят се с iCard само след интеграция.
+- **Два пълни профила едновременно** — Sandbox и Production, всеки с пълния си набор от credentials, превключваеми от `/admin/settings/icard` без повторно въвеждане ("Направи активна"). `ICardEnvironmentSettings`/`icardSettingsService.ts`.
+- **Вграден "modal" за плащане** (не redirect, не по-старият "widget") — сървърът иска токен (`IPGmethod=IPGPaymentToken`, `ModalType=IPGPurchase`, `OutputFormat=json`), после клиентът зарежда `<modalJsUrl>?token=...` и вгражда `<div id="ipg">`, портално закачен към `document.body`. Имплементирано в `src/components/checkout/ICardPaymentWidget.tsx`, което слуша DOM `CustomEvent`-ите на iCard (`ipg.payment.success`, `ipg.payment.error`, `ipg.user.cancel` и др.).
+- **Подписване на заявки**: RSA-SHA256 върху каноникализиран низ — всеки ключ с малки букви, булеви стойности като '0'/'1', вложени обекти сплескани в "родител:...:ключ:стойност", сортирани по естествен ред, съединени с ";". Имплементирано в `icardSignature.ts`.
+- **Webhook** (`src/app/api/webhooks/icard/route.ts`) — JSON payload с вложени `Payment`/`Operation` обекти, идемпотентен през SHA256 на суровото тяло, пълен audit log във `payment_webhook_logs` (валидни и невалидни доставки), защита срещу несъответствие в сумата преди да довери `paid` статус.
+- **Админ сторниране/възстановяване** — `/admin/orders/[id]`, през `icardPaymentOperations.ts`: сторниране преди обработка на поръчката, частично/пълно възстановяване след това, с append-only `paymentTransactions` log на поръчката.
+- **Защита срещу измислени данни**: `ICardApiProvider` отказва сесия, ако цената е TBD, ако липсва `CustomerIP`, адрес за фактуриране или имейл — никога не подава фиктивни стойности към iCard.
+- Изисква `ICARD_SANDBOX_*`/`ICARD_PRODUCTION_*` (MID, MID Name, Originator, Key Index, Response Key Index, RSA ключове) само като fallback без база данни — виж `.env.example`. Истинската конфигурация живее в `/admin/settings/icard`. Разменят се с iCard само след интеграция.
 
 ## Какво работи
 
@@ -85,7 +85,7 @@ npm run dev
 - Checkout демо: guest-only форма с валидация (React Hook Form + Zod), избор на количество, доставка, плащане и лично послание.
 - Сървърен `/api/checkout` endpoint: валидира отново на сървъра, прекалкулира totals само от `src/config/site.ts` (никога не вярва на цена от клиента) и връща ясно обозначен демо резултат.
 - Payment provider абстракция (`PaymentProvider`) с два mock провайдъра — `ICardStubProvider` и `CashOnDeliveryProvider` — и реален провайдър `ICardApiProvider`, който се активира автоматично щом iCard credentials са зададени (виж по-горе).
-- **iCard вграден виджет за плащане** — реална имплементация на RSA подписване, заявка за payment token и webhook за нотификации. Все още неактивна в тази демонстрация, защото (а) не са зададени credentials и (б) истинската цена на избрания комплект е TBD.
+- **iCard вграден modal за плащане** (IPG API v4.5) — реална имплементация на RSA-SHA256 подписване, sandbox/production профили, заявка за modal token и webhook за нотификации. Все още неактивна в тази демонстрация, защото (а) не са зададени credentials и (б) истинската цена на избрания комплект е TBD.
 - **BOX NOW избор на автомат** — dropdown с търсене върху реални локации на BOX NOW (виж по-горе). Клиентът вижда истински автомати (локации, адреси) от продукционните данни на BOX NOW и избира реален `lockerId` — без да са нужни partner credentials.
 - **BOX NOW реално създаване на пратка** (`BoxNowApiProvider`) — пълна имплементация на OAuth2 + `POST /api/v1/delivery-requests`, активира се автоматично щом partner credentials са зададени в environment variables (виж по-горе). Все още неактивна в тази демонстрация, защото (а) не са зададени credentials и (б) истинската цена на избрания комплект е TBD — пратка не може да се заяви с измислена фактурна стойност.
 - **BOX NOW webhook за проследяване на пратка** (виж по-горе) и **admin панел** (`/admin`, `/admin/kits`) за поръчки и per-kit цени/снимки.
@@ -107,7 +107,7 @@ npm run dev
 
 ## Предстои (извън обхвата на тази фаза)
 
-- Активиране на реалното плащане през iCard: кодът е готов (`ICardApiProvider` + вграден widget + webhook), но е нужна истинска цена на комплекта (през `/admin/kits`) и размяна на RSA ключове/credentials с iCard при интеграция.
+- Активиране на реалното плащане през iCard: кодът е готов (`ICardApiProvider` + вграден modal + webhook), но е нужна истинска цена на комплекта (през `/admin/kits`) и размяна на RSA ключове/credentials с iCard при интеграция.
 - Активиране на реалното създаване на пратка през BOX NOW API: кодът е готов (`BoxNowApiProvider` + webhook), но е нужна партньорска регистрация с BOX NOW (credentials) и реална цена на комплекта. Точната форма на webhook автентикацията трябва да се потвърди с BOX NOW support. Изборът на автомат вече е реален (виж по-горе).
 - Реални продуктови снимки и илюстрации — инфраструктурата (`/admin/kits`, качване на файлове) вече съществува; липсват само самите снимки.
 - Реална цена (вече настройваема per-kit през `/admin/kits`) и условия за доставка/връщане.

@@ -156,6 +156,7 @@ export async function POST(request: Request) {
     totals,
     paymentNotice: paymentResult.notice,
     paymentWidgetToken: paymentResult.widgetToken,
+    paymentModalJsUrl: paymentResult.modalJsUrl,
     shippingNotice,
   });
 }

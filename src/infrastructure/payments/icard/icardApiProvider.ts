@@ -6,14 +6,14 @@ import {
   type PaymentNotificationResult,
   type PaymentProvider,
 } from "@/domain/payment/types";
-import { requestPaymentWidgetToken } from "@/infrastructure/payments/icard/icardApiClient";
-import { siteConfig } from "@/config/site";
+import { createModalSession } from "@/infrastructure/payments/icard/icardApiClient";
+import { getActiveICardEnvironment } from "@/infrastructure/settings/icardSettingsService";
 
 /**
- * Real iCard IPG integration. `getPaymentProvider` only returns this once
- * RSA keys/MID/Originator are configured — see `icardApiClient.ts`.
- * Renders as an embedded widget client-side (never a redirect) — see
- * `ICardPaymentWidget.tsx`.
+ * Real iCard IPG v4.5 integration. `getPaymentProvider` only returns this
+ * once MID/Originator/RSA keys are configured for the active environment —
+ * see `icardApiClient.ts`. Renders as an embedded modal client-side (never
+ * a redirect) — see `ICardPaymentWidget.tsx`.
  */
 export class ICardApiProvider implements PaymentProvider {
   readonly method = "card_icard" as const;
@@ -38,23 +38,34 @@ export class ICardApiProvider implements PaymentProvider {
       throw new PaymentProviderError("Истинско плащане с карта изисква имейл на клиента.");
     }
 
-    const { token } = await requestPaymentWidgetToken({
-      orderId: order.id,
-      amountEur: totals.totalEur,
-      customerIp: order.customerIp,
-      customerName: order.customer.fullName,
-      customerEmail: order.customer.email,
-      billingCity: order.billingAddress.city,
-      billingPostCode: order.billingAddress.postalCode,
-      billingAddressLine1: order.billingAddress.address,
-      urlNotify: new URL("/api/webhooks/icard", siteConfig.brand.url).toString(),
-    });
+    const environment = await getActiveICardEnvironment();
+    const { token, modalJsUrl } = await createModalSession(
+      {
+        orderId: order.id,
+        orderNumber: order.orderNumber ?? order.id,
+        amountEur: totals.totalEur,
+        customerIp: order.customerIp,
+        customerName: order.customer.fullName,
+        customerEmail: order.customer.email,
+        customerPhone: order.customer.phone,
+        billingCity: order.billingAddress.city,
+        billingPostCode: order.billingAddress.postalCode,
+        billingAddressLine1: order.billingAddress.address,
+      },
+      environment,
+    );
+
+    // Recorded so a later webhook always verifies against this same
+    // environment's key, even if the admin panel's active environment
+    // changes in between (see OrderDraft.paymentGatewayEnvironment).
+    order.paymentGatewayEnvironment = environment;
 
     return {
       status: "pending",
       isLive: true,
-      notice: "Завърши плащането във вградения формуляр на iCard по-долу.",
+      notice: "Завърши плащането във вградения modal на iCard по-долу.",
       widgetToken: token,
+      modalJsUrl,
     };
   }
 

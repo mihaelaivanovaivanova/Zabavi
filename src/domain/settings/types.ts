@@ -1,19 +1,41 @@
+/**
+ * iCard IPG API v4.5 ("IPG API BM ECommerce" manual) — ported from
+ * smisul.bg's `ICardConfiguration`/`ICardConfigurationService`. Two full
+ * profiles (sandbox/production) are kept at once; `activeEnvironment`
+ * decides which one real traffic uses, switchable from the admin panel
+ * without re-entering credentials.
+ */
+export type ICardEnvironment = "sandbox" | "production";
+
 /** Server-side shape — secrets are plaintext here, never sent to the browser as-is. */
-export interface ICardSettings {
+export interface ICardEnvironmentSettings {
+  environment: ICardEnvironment;
   enabled: boolean;
-  apiUrl: string;
-  originator: string;
   mid: string;
   midName: string;
+  originator: string;
   keyIndex: string;
+  keyIndexResp: string;
   ipgVersion: string;
-  language: string;
+  currencyNumeric: string;
+  baseUrl: string;
+  modalJsUrl: string;
+  walletJsUrl: string;
+  webhookUrl: string;
+  callbackIps: string[];
+  applePayEnabled: boolean;
+  googlePayEnabled: boolean;
+  appleMerchantId: string;
+  appleMerchantDomain: string;
+  googleMerchantId: string;
+  googleEnvironment: "TEST" | "PRODUCTION";
   privateKey: string;
   icardPublicKey: string;
 }
 
 /** Admin-facing shape — secrets replaced by a "configured" flag, never the value itself. */
-export type ICardSettingsPublic = Omit<ICardSettings, "privateKey" | "icardPublicKey"> & {
+export type ICardEnvironmentSettingsPublic = Omit<ICardEnvironmentSettings, "privateKey" | "icardPublicKey"> & {
+  isActive: boolean;
   privateKeyConfigured: boolean;
   icardPublicKeyConfigured: boolean;
 };

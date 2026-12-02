@@ -132,6 +132,77 @@ describe("OrderActionsPanel", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("offers to reverse an authorized/paid iCard payment before order processing starts", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <OrderActionsPanel
+        orderId="order-1"
+        allowedStatuses={[]}
+        carrierLabel="Speedy"
+        paymentMethod="card_icard"
+        paymentStatus="paid"
+        orderStatus="paid"
+        totalEur={25.5}
+        gatewayTransactionReference="trn-1"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Сторнирай плащането" }));
+
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/admin/orders/order-1/payment/reverse",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("offers to refund a paid iCard payment up to the remaining amount", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <OrderActionsPanel
+        orderId="order-1"
+        allowedStatuses={[]}
+        carrierLabel="Speedy"
+        paymentMethod="card_icard"
+        paymentStatus="paid"
+        orderStatus="delivered"
+        totalEur={25.5}
+        refundedAmountEur={5.5}
+        gatewayTransactionReference="trn-1"
+      />,
+    );
+
+    expect(screen.getByLabelText("Сума за възстановяване (до 20.00 €)")).toHaveValue(20);
+    fireEvent.click(screen.getByRole("button", { name: "Възстанови плащане" }));
+
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/admin/orders/order-1/payment/refund");
+    expect(JSON.parse(init.body)).toEqual({ amountEur: 20 });
+  });
+
+  it("hides the payment section for a cash-on-delivery order", () => {
+    render(
+      <OrderActionsPanel
+        orderId="order-1"
+        allowedStatuses={[]}
+        carrierLabel="Speedy"
+        paymentMethod="cash_on_delivery"
+        paymentStatus="pending"
+        orderStatus="confirmed"
+        totalEur={25.5}
+      />,
+    );
+
+    expect(screen.queryByText("Плащане с iCard")).not.toBeInTheDocument();
+  });
+
   it("deletes the order and navigates back to the admin list after confirmation", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { deleted: true } }), { status: 200 }));

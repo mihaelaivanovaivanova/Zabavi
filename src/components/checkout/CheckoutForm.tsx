@@ -27,7 +27,7 @@ type WizardStep = 1 | 2 | 3 | 4;
 type SubmitState =
   | { status: "idle" }
   | { status: "submitting" }
-  | { status: "awaiting_card_payment"; orderId: string; widgetToken: string; shippingNotice: string }
+  | { status: "awaiting_card_payment"; orderId: string; widgetToken: string; modalJsUrl: string; shippingNotice: string }
   | {
       status: "success";
       orderId: string;
@@ -52,6 +52,7 @@ const STEP_2_FIELDS = [
 export function CheckoutForm() {
   const [step, setStep] = useState<WizardStep>(1);
   const [submitState, setSubmitState] = useState<SubmitState>({ status: "idle" });
+  const [paymentOutcome, setPaymentOutcome] = useState<"error" | "cancelled" | null>(null);
   const { item: cartItem, clearCart } = useCart();
   const searchParams = useSearchParams();
   const requestedVariant = cartItem?.variantId ?? searchParams.get("variant");
@@ -169,10 +170,12 @@ export function CheckoutForm() {
       if (data.paymentWidgetToken) {
         clearCart();
         setStep(4);
+        setPaymentOutcome(null);
         setSubmitState({
           status: "awaiting_card_payment",
           orderId: data.orderId,
           widgetToken: data.paymentWidgetToken,
+          modalJsUrl: data.paymentModalJsUrl,
           shippingNotice: data.shippingNotice,
         });
         return;
@@ -194,13 +197,46 @@ export function CheckoutForm() {
   }
 
   if (submitState.status === "awaiting_card_payment") {
+    if (paymentOutcome === "error" || paymentOutcome === "cancelled") {
+      return (
+        <div className="rounded-2xl border border-burgundy-300 bg-paper-50 p-8 text-center">
+          <Badge tone="danger">Плащане</Badge>
+          <h2 className="mt-4 text-2xl font-semibold text-ink-900">
+            {paymentOutcome === "cancelled" ? "Плащането е отказано" : "Плащането не беше успешно"}
+          </h2>
+          <p className="mt-2 text-sm text-ink-700">Можеш да опиташ отново със същите данни за поръчката.</p>
+          <Button type="button" className="mt-6" onClick={handleSubmit(onSubmit)}>
+            Опитай отново
+          </Button>
+        </div>
+      );
+    }
+
     return (
       <div className="rounded-2xl border border-lavender-300 bg-paper-50 p-8">
         <Badge tone="neutral">Плащане</Badge>
         <h2 className="mt-4 text-2xl font-semibold text-ink-900">Завърши плащането</h2>
         <p className="mt-3 text-ink-800">{submitState.shippingNotice}</p>
         <div className="mt-6">
-          <ICardPaymentWidget token={submitState.widgetToken} />
+          <ICardPaymentWidget
+            key={submitState.widgetToken}
+            token={submitState.widgetToken}
+            modalJsUrl={submitState.modalJsUrl}
+            onSuccess={() => {
+              const orderId = submitState.orderId;
+              const shippingNotice = submitState.shippingNotice;
+              setSubmitState({
+                status: "success",
+                orderId,
+                shippingNotice,
+                paymentNotice: "Плащането е прието — очаквай потвърждение по имейл веднага щом бъде обработено.",
+                paymentIsLive: true,
+                shippingIsLive: false,
+              });
+            }}
+            onError={() => setPaymentOutcome("error")}
+            onCancel={() => setPaymentOutcome("cancelled")}
+          />
         </div>
         <p className="mt-4 text-xs text-ink-700">ID на поръчката: {submitState.orderId}</p>
       </div>

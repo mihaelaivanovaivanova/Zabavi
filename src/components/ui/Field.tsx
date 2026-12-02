@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, TextareaHTMLAttributes, ReactNode } from "react";
+import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes, ReactNode } from "react";
 
 interface FieldWrapperProps {
   label: string;
@@ -40,6 +40,26 @@ export function InputField({ label, error, id, ...props }: InputFieldProps) {
         aria-invalid={Boolean(error)}
         {...props}
       />
+    </FieldWrapper>
+  );
+}
+
+type SelectFieldProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  label: string;
+  error?: string;
+  options: { value: string; label: string }[];
+};
+
+export function SelectField({ label, error, id, options, ...props }: SelectFieldProps) {
+  return (
+    <FieldWrapper label={label} htmlFor={id ?? props.name ?? label} error={error}>
+      <select id={id ?? props.name ?? label} className={inputClasses} aria-invalid={Boolean(error)} {...props}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </FieldWrapper>
   );
 }

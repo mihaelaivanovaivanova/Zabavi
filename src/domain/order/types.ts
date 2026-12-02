@@ -1,6 +1,20 @@
 import type { CartLineItem } from "@/domain/cart/types";
 import type { PaymentMethodId, PaymentStatus } from "@/domain/payment/types";
+import type { ICardEnvironment } from "@/domain/settings/types";
 import type { ShipmentStatus, ShippingDetails } from "@/domain/shipping/types";
+
+/**
+ * One entry in an order's append-only iCard payment audit trail — ported
+ * from smisul.bg's `PaymentTransaction` ledger, but kept inline on the
+ * order (like `shipmentEvents`/`statusHistory`) rather than as a separate
+ * table, since Zabavi has no standalone `Payment` entity to hang one off.
+ */
+export interface PaymentTransactionEntry {
+  type: "webhook" | "reversal" | "refund";
+  status: PaymentStatus;
+  rawPayload: unknown;
+  occurredAt: string;
+}
 
 /**
  * Ported from smisul.bg's `OrderStatus` enum, minus `Pending` (an order is
@@ -80,5 +94,15 @@ export interface OrderDraft {
   shipmentEvents?: ShipmentTrackingEvent[];
   /** Append-only audit trail of every status change — see `orderStatusService.ts`. */
   statusHistory: OrderStatusHistoryEntry[];
+  /** Which iCard profile a card payment was created under — a later webhook always verifies against this same environment's key, even if the admin panel's active environment changes in between. Only set for `card_icard` orders. */
+  paymentGatewayEnvironment?: ICardEnvironment;
+  /** iCard's own transaction reference for this payment, learned from a verified webhook (`Operation.Provider.Trn`) — required before a reversal/refund can be submitted. */
+  gatewayTransactionReference?: string;
+  /** Sum of all refunds issued so far; a full refund equals `totalEur`. */
+  refundedAmountEur?: number;
+  reversedAt?: string;
+  refundedAt?: string;
+  /** Append-only iCard payment audit trail (webhook deliveries, reversals, refunds) — see `PaymentTransactionEntry`. */
+  paymentTransactions?: PaymentTransactionEntry[];
   createdAt: string;
 }
