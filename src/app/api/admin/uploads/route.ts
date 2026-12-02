@@ -17,7 +17,7 @@ import { UPLOADS_DIR } from "@/lib/uploads";
  * persistent Volume mounted at this directory, or swap this for real
  * object storage (S3/R2/etc.), before relying on this in production.
  */
-const MAX_IMAGE_SIZE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_SIZE_BYTES = 25 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 100 * 1024 * 1024;
 const EXTENSION_BY_TYPE: Record<string, string> = {
   "image/jpeg": "jpg",
