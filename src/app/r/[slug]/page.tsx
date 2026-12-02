@@ -20,9 +20,9 @@ const TEST_KIT_NAMES: Record<string, string> = {
 const TEST_LESSON_VIDEOS: Record<string, (string | undefined)[]> = {
   "magiyata-na-koleda-7k4p9m": [
     "https://player.mediadelivery.net/embed/826366/96ab7d36-228a-4c7b-8d3c-b9488dec4fa4?autoplay=true&loop=false&muted=true&preload=true&responsive=true",
-    undefined,
-    undefined,
-    undefined,
+    "https://player.mediadelivery.net/embed/826366/878516fb-3a8c-404d-aeb9-82e3602e78d1?autoplay=true&loop=false&muted=true&preload=true&responsive=true",
+    "https://player.mediadelivery.net/embed/826366/75c0d1a7-c54b-48e9-b86f-5df7de9a1c5c?autoplay=true&loop=false&muted=true&preload=true&responsive=true",
+    "https://player.mediadelivery.net/embed/826366/8b9d348b-df04-4d2a-8b01-dc0331ed73d3?autoplay=true&loop=false&muted=true&preload=true&responsive=true",
   ],
 };
 

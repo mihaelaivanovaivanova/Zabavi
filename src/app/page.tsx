@@ -8,6 +8,7 @@ import { WhoItsFor } from "@/components/landing/WhoItsFor";
 import { WhatsInTheBox } from "@/components/landing/WhatsInTheBox";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { IllustrationsShowcase } from "@/components/landing/IllustrationsShowcase";
+import { WhyNotJustAnotherKit } from "@/components/landing/WhyNotJustAnotherKit";
 import { Benefits } from "@/components/landing/Benefits";
 import { GiftMeaning } from "@/components/landing/GiftMeaning";
 import { Testimonials } from "@/components/landing/Testimonials";
@@ -30,6 +31,7 @@ export default function HomePage() {
           <FeaturedReviews />
           <WhatsInTheBox />
           <IllustrationsShowcase />
+          <WhyNotJustAnotherKit />
           <WhoItsFor />
           <WhySpecial />
           <HowItWorks />

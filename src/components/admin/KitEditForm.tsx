@@ -169,6 +169,9 @@ export function KitEditForm({
   const [illustrationImages, setIllustrationImages] = useState<(KitImage | null)[]>(
     initialKit.illustrationImages ?? product.illustrations.map(() => null),
   );
+  const [illustrationColoredImages, setIllustrationColoredImages] = useState<(KitImage | null)[]>(
+    initialKit.illustrationColoredImages ?? product.illustrations.map(() => null),
+  );
   const [illustrationContent, setIllustrationContent] = useState<IllustrationContent[]>(
     initialKit.illustrationContent ??
       product.illustrations.map((illustration) => ({ title: illustration.title, description: illustration.description })),
@@ -190,6 +193,7 @@ export function KitEditForm({
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [uploadingIllustrationIndex, setUploadingIllustrationIndex] = useState<number | null>(null);
+  const [uploadingColoredIllustrationIndex, setUploadingColoredIllustrationIndex] = useState<number | null>(null);
   const [isUploadingBoxVideo, setIsUploadingBoxVideo] = useState(false);
   const [isUploadingBoxVideoThumbnail, setIsUploadingBoxVideoThumbnail] = useState(false);
   const [activePositioner, setActivePositioner] = useState<"cover" | number | null>(null);
@@ -285,6 +289,25 @@ export function KitEditForm({
     setActiveIllustrationPositioner(null);
   }
 
+  async function handleIllustrationColoredUpload(index: number, event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploadingColoredIllustrationIndex(index);
+    try {
+      const uploaded = await uploadFile(file);
+      setIllustrationColoredImages((current) => current.map((image, i) => (i === index ? uploaded : image)));
+    } catch (error) {
+      setSaveState({ status: "error", message: error instanceof Error ? error.message : "Качването се провали." });
+    } finally {
+      setUploadingColoredIllustrationIndex(null);
+    }
+  }
+
+  function removeIllustrationColoredImage(index: number) {
+    setIllustrationColoredImages((current) => current.map((image, i) => (i === index ? null : image)));
+  }
+
   function updateIllustrationFocalPoint(index: number, focal: { focalX: number; focalY: number }) {
     setIllustrationImages((current) =>
       current.map((image, i) => (i === index && image ? { ...image, ...focal } : image)),
@@ -341,6 +364,7 @@ export function KitEditForm({
         contents: contents.map((item) => item.trim()).filter((item) => item !== ""),
         bonus: bonus.map((item) => item.trim()).filter((item) => item !== ""),
         illustrationImages,
+        illustrationColoredImages,
         illustrationContent,
         boxContentsVideoUrl,
         boxContentsVideoThumbnail,
@@ -567,6 +591,7 @@ export function KitEditForm({
         <div className="mt-2 space-y-3">
           {product.illustrations.map((illustration, index) => {
             const image = illustrationImages[index];
+            const coloredImage = illustrationColoredImages[index];
             return (
               <div key={illustration.title}>
                 <div className="flex items-center gap-4 rounded-xl border border-lavender-200 bg-paper-50 p-3">
@@ -632,6 +657,49 @@ export function KitEditForm({
                 </div>
                 {image && activeIllustrationPositioner === index ? (
                   <FocalPointPicker image={image} onChange={(focal) => updateIllustrationFocalPoint(index, focal)} />
+                ) : null}
+                {image ? (
+                  <div className="mt-2 flex items-center gap-4 rounded-xl border border-lavender-200 bg-paper-50 p-3">
+                    <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-lavender-300 bg-lavender-50">
+                      {coloredImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
+                        <img src={coloredImage.url} alt={coloredImage.alt} className="h-full w-full object-cover" />
+                      ) : (
+                        <span className="px-1 text-center text-[10px] text-lavender-600">Няма</span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-ink-800">Оцветена версия (за слайдера „преди/след“)</p>
+                      <p className="text-xs text-ink-700">
+                        Качи се — на сайта картата показва плъзгач, който разкрива тази версия върху контурната.
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-3">
+                        <label className="cursor-pointer text-sm font-medium text-burgundy-700 underline underline-offset-4">
+                          {uploadingColoredIllustrationIndex === index
+                            ? "Качване…"
+                            : coloredImage
+                              ? "Смени снимката"
+                              : "Качи снимка"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(event) => handleIllustrationColoredUpload(index, event)}
+                            disabled={uploadingColoredIllustrationIndex === index}
+                          />
+                        </label>
+                        {coloredImage ? (
+                          <button
+                            type="button"
+                            onClick={() => removeIllustrationColoredImage(index)}
+                            className="text-sm text-ink-700 underline underline-offset-4"
+                          >
+                            Премахни
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
                 ) : null}
               </div>
             );

@@ -7,6 +7,8 @@ import { product } from "@/config/site";
 function mockFetch(
   illustrationsContent: unknown,
   illustrationContent?: Array<{ title: string; description: string }> | null,
+  illustrationImages?: unknown[],
+  illustrationColoredImages?: unknown[],
 ) {
   vi.stubGlobal(
     "fetch",
@@ -24,7 +26,8 @@ function mockFetch(
                 compareAtPriceEur: null,
                 coverImage: null,
                 gallery: [],
-                illustrationImages: product.illustrations.map(() => null),
+                illustrationImages: illustrationImages ?? product.illustrations.map(() => null),
+                illustrationColoredImages: illustrationColoredImages ?? product.illustrations.map(() => null),
                 illustrationContent: illustrationContent ?? null,
                 boxContentsVideoUrl: null,
                 boxContentsVideoThumbnail: null,
@@ -116,5 +119,31 @@ describe("IllustrationsShowcase", () => {
 
     await waitFor(() => expect(screen.getByText(product.illustrationsSection.heading)).toBeInTheDocument());
     expect(screen.queryByText(product.illustrationsSection.intro)).not.toBeInTheDocument();
+  });
+
+  it("shows a before/after slider for an illustration that has both a line-art and a colored image", async () => {
+    mockFetch(
+      { heading: product.illustrationsSection.heading, intro: product.illustrationsSection.intro },
+      null,
+      product.illustrations.map(() => ({ url: "/line-art.jpg", alt: "Контур" })),
+      product.illustrations.map((_, index) => (index === 0 ? { url: "/colored.jpg", alt: "Оцветена" } : null)),
+    );
+    renderShowcase();
+
+    await waitFor(() => expect(screen.getAllByRole("slider")).toHaveLength(1));
+    expect(screen.getAllByRole("img", { name: "Контур" })).toHaveLength(product.illustrations.length);
+    expect(screen.getByRole("img", { name: "Оцветена" })).toBeInTheDocument();
+  });
+
+  it("falls back to the plain photo when only the line-art image is set (no colored counterpart)", async () => {
+    mockFetch(
+      { heading: product.illustrationsSection.heading, intro: product.illustrationsSection.intro },
+      null,
+      product.illustrations.map(() => ({ url: "/line-art.jpg", alt: "Контур" })),
+    );
+    renderShowcase();
+
+    await waitFor(() => expect(screen.getAllByRole("img", { name: "Контур" })).toHaveLength(product.illustrations.length));
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   });
 });

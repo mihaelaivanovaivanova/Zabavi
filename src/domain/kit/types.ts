@@ -46,6 +46,14 @@ export interface KitDetails {
    */
   illustrationImages: (KitImage | null)[];
   /**
+   * Optional colored version of each `illustrationImages` slot, aligned by
+   * the same index. When both are set for a slot, the landing page shows a
+   * drag slider that reveals the colored version over the line-art one
+   * instead of the static photo. `null` (the default) just shows the
+   * line-art photo as before.
+   */
+  illustrationColoredImages: (KitImage | null)[];
+  /**
    * Per-kit title/description for each "Четирите илюстрации" slot, aligned by
    * index with `product.illustrations`. `null` means this kit has never been
    * saved with custom illustration copy yet — callers fall back to
@@ -85,6 +93,7 @@ export function defaultKitDetails(variantId: string): KitDetails {
     contents: null,
     bonus: null,
     illustrationImages: product.illustrations.map(() => null),
+    illustrationColoredImages: product.illustrations.map(() => null),
     illustrationContent: null,
     boxContentsVideoUrl: null,
     boxContentsVideoThumbnail: null,

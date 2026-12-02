@@ -2,6 +2,7 @@
 
 import { Section } from "@/components/ui/Section";
 import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
+import { BeforeAfterSlider } from "@/components/ui/BeforeAfterSlider";
 import { product } from "@/config/site";
 import { useKits } from "@/lib/useKits";
 import { useSelectedVariant } from "@/lib/SelectedVariantContext";
@@ -22,11 +23,22 @@ export function IllustrationsShowcase() {
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {product.illustrations.map((illustration, index) => {
           const image = activeKit?.illustrationImages?.[index];
+          const coloredImage = activeKit?.illustrationColoredImages?.[index];
           const item = activeKit?.illustrationContent?.[index] ?? illustration;
           return (
             <div key={illustration.title}>
               <h3 className="mb-3 text-center text-lg font-medium text-ink-900">{item.title}</h3>
-              {image ? (
+              {image && coloredImage ? (
+                <BeforeAfterSlider
+                  beforeSrc={image.url}
+                  beforeAlt={image.alt}
+                  afterSrc={coloredImage.url}
+                  afterAlt={coloredImage.alt}
+                  focalX={image.focalX}
+                  focalY={image.focalY}
+                  className="aspect-[3/4]"
+                />
+              ) : image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
                 <img
                   src={image.url}
