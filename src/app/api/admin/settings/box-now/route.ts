@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { getBoxNowSettingsForAdmin, saveBoxNowSettings } from "@/infrastructure/settings/boxNowSettingsService";
 
@@ -16,6 +16,7 @@ const updateSchema = z.object({
 
 /** Gated by proxy.ts — only reachable with a valid admin session cookie. */
 export async function GET() {
+  await connection();
   return NextResponse.json({ data: await getBoxNowSettingsForAdmin() });
 }
 
