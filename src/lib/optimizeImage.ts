@@ -36,16 +36,21 @@ export async function optimizeImageBuffer(input: Buffer): Promise<Buffer> {
 /**
  * Narrower companions of an already-optimized image, for `srcset` — see
  * `src/lib/responsiveImage.ts`. A phone showing a ~340px-wide photo has no
- * reason to download the same up-to-1600px file a desktop gets. Skips any
- * configured width that isn't actually narrower than the input, so a small
- * source photo doesn't get upscaled or duplicated.
+ * reason to download the same up-to-1600px file a desktop gets.
+ *
+ * Always generates every configured width, even ones not actually narrower
+ * than the input (`withoutEnlargement: true` just returns it unchanged at
+ * its real size then — a little duplicate disk space, not a quality or
+ * correctness issue). `buildSrcSet()` has no way to know a given image's
+ * real pixel width, so it always lists every configured width as a
+ * candidate — skipping a file here would leave that `srcset` entry 404ing,
+ * and a browser does not fall back to another candidate when the one it
+ * picked fails to load (this shipped once already: every image narrower
+ * than 1200px broke in production until this was fixed).
  */
 export async function generateResponsiveVariants(optimized: Buffer): Promise<Array<{ width: number; buffer: Buffer }>> {
-  const metadata = await sharp(optimized).metadata();
-  const actualWidth = metadata.width ?? MAX_DIMENSION_PX;
-  const widths = RESPONSIVE_IMAGE_WIDTHS.filter((width) => width < actualWidth);
   return Promise.all(
-    widths.map(async (width) => ({
+    RESPONSIVE_IMAGE_WIDTHS.map(async (width) => ({
       width,
       buffer: await sharp(optimized).resize({ width, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(),
     })),

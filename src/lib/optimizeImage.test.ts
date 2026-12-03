@@ -77,7 +77,11 @@ describe("generateResponsiveVariants", () => {
     }
   });
 
-  it("skips any configured width that isn't narrower than the source, rather than upscaling or duplicating it", async () => {
+  it("still produces every configured width even for a source narrower than some of them, without upscaling", async () => {
+    // Every width buildSrcSet() lists must exist as a real file — it has no
+    // way to know a given image's actual pixel width, so skipping any
+    // configured width here would leave that srcset entry 404ing in the
+    // browser (which does not fall back to another candidate on failure).
     const small = await sharp({
       create: { width: 600, height: 400, channels: 3, background: { r: 10, g: 20, b: 30 } },
     })
@@ -86,6 +90,9 @@ describe("generateResponsiveVariants", () => {
 
     const variants = await generateResponsiveVariants(small);
 
-    expect(variants.map((variant) => variant.width)).toEqual([480]);
+    expect(variants.map((variant) => variant.width)).toEqual([480, 800, 1200]);
+    const widerVariant = variants.find((variant) => variant.width === 1200)!;
+    const metadata = await sharp(widerVariant.buffer).metadata();
+    expect(metadata.width).toBe(600); // not upscaled to 1200
   });
 });
