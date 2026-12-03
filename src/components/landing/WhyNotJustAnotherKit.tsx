@@ -19,7 +19,9 @@ export function WhyNotJustAnotherKit() {
   return (
     <Section tone="lavender">
       <div className="mx-auto max-w-2xl rounded-2xl bg-burgundy-800 p-8 text-paper-50 sm:p-12">
-        <h2 className="text-center text-3xl font-semibold">Защо това не е поредният комплект за рисуване?</h2>
+        <h2 className="text-center text-3xl font-semibold text-accent-400">
+          Защо това не е поредният комплект за рисуване?
+        </h2>
         <ul className="mt-8 space-y-4 text-lg">
           {points.map((point) => (
             <li key={point} className="flex items-start gap-3">

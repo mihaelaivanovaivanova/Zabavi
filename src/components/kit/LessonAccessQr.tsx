@@ -39,8 +39,7 @@ export function LessonAccessQr({ kitName, slug, lessons }: LessonAccessQrProps) 
   return (
     <Section tone="lavender">
       <div className="mx-auto max-w-sm text-center">
-        <h1 className="text-2xl font-semibold text-ink-900">Видео уроци</h1>
-        <p className="mt-2 text-ink-700">За комплект „{kitName}“</p>
+        <h1 className="text-2xl font-semibold text-ink-900">{kitName}</h1>
         <p className="mt-1 text-sm text-ink-700/70">Код: {slug}</p>
       </div>
 

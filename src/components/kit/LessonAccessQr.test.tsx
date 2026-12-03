@@ -10,12 +10,12 @@ const FOUR_PENDING_LESSONS = [
 ];
 
 describe("LessonAccessQr", () => {
-  it("shows the kit's name and code", () => {
+  it("shows the kit's name as the page heading, and its code", () => {
     render(
       <LessonAccessQr kitName="Магията на Коледа" slug="magiyata-na-koleda-f8s03jf94" lessons={FOUR_PENDING_LESSONS} />,
     );
 
-    expect(screen.getByText("За комплект „Магията на Коледа“")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Магията на Коледа" })).toBeInTheDocument();
     expect(screen.getByText("Код: magiyata-na-koleda-f8s03jf94")).toBeInTheDocument();
   });
 
