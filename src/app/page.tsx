@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { io } from "next/cache";
 import { Header } from "@/components/landing/Header";
 import { TopAnnouncementBar } from "@/components/landing/TopAnnouncementBar";
 import { BoxNowBadge } from "@/components/landing/BoxNowBadge";
@@ -66,9 +66,15 @@ function HomeContent({ kits }: { kits: KitDetails[] }) {
  * client-side `/api/kits` round trip, measured as the single largest
  * contributor to a slow LCP (~1.3s of pure "resource load delay" before the
  * browser even started downloading it).
+ *
+ * `io()`, not `connection()`: the in-memory fallback repository (no
+ * `DATABASE_URL`) resolves fast enough that Next could otherwise bake it
+ * into the static shell at build time (same reason AdminDashboard's own
+ * fetch opts out below) — but `connection()` also blocks prefetching this
+ * route from a `<Link>`, which `io()` doesn't.
  */
 async function HomeContentWithKits() {
-  await connection();
+  await io();
   const kits = await kitRepository.getMany(product.variants.map((variant) => variant.id));
   return <HomeContent kits={kits} />;
 }

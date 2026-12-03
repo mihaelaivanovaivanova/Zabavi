@@ -89,6 +89,28 @@ describe("CheckoutForm — cart integration", () => {
     expect(screen.getByText("× 3")).toBeInTheDocument();
   });
 
+  it("fires InitiateCheckout with the cart's variant, not the default one it briefly starts from", async () => {
+    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "calm-moments", quantity: 3 }));
+    mockFetchForCheckout({ success: true });
+
+    render(
+      <CartProvider>
+        <CheckoutForm />
+      </CartProvider>,
+    );
+
+    await waitFor(() =>
+      expect(trackMetaPixelEvent).toHaveBeenCalledWith(
+        "InitiateCheckout",
+        expect.objectContaining({ content_ids: ["calm-moments"], num_items: 3 }),
+      ),
+    );
+    expect(trackMetaPixelEvent).not.toHaveBeenCalledWith(
+      "InitiateCheckout",
+      expect.objectContaining({ content_ids: ["christmas-magic"] }),
+    );
+  });
+
   it("defaults to the first variant and qty 1 when the cart is empty", async () => {
     mockFetchForCheckout({ success: true });
 

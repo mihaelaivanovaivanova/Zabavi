@@ -9,6 +9,8 @@ interface CartItem {
 
 interface CartContextValue {
   item: CartItem | null;
+  /** False until the initial localStorage read has run — `item` may still change once this flips true. */
+  isHydrated: boolean;
   addToCart: (variantId: string, quantity: number) => void;
   setItemQuantity: (quantity: number) => void;
   clearCart: () => void;
@@ -86,7 +88,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <CartContext.Provider value={{ item, addToCart, setItemQuantity, clearCart, isOpen, openCart, closeCart }}>
+    <CartContext.Provider
+      value={{ item, isHydrated, addToCart, setItemQuantity, clearCart, isOpen, openCart, closeCart }}
+    >
       {children}
     </CartContext.Provider>
   );

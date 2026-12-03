@@ -54,7 +54,7 @@ export function CheckoutForm() {
   const [step, setStep] = useState<WizardStep>(1);
   const [submitState, setSubmitState] = useState<SubmitState>({ status: "idle" });
   const [paymentOutcome, setPaymentOutcome] = useState<"error" | "cancelled" | null>(null);
-  const { item: cartItem, clearCart } = useCart();
+  const { item: cartItem, isHydrated: isCartHydrated, clearCart } = useCart();
   const searchParams = useSearchParams();
   const requestedVariant = cartItem?.variantId ?? searchParams.get("variant");
   const defaultVariantId =
@@ -132,20 +132,34 @@ export function CheckoutForm() {
 
   // The cart hydrates from localStorage a tick after first render, so apply
   // its values once available in case they arrived too late for the form's
-  // initial defaultValues above.
+  // initial defaultValues above. `cartApplied` flips in the same batch as
+  // these `setValue` calls, so anything waiting on it (see
+  // `InitiateCheckout` below) is guaranteed to see the corrected
+  // variantId/quantity by the render where it reads true — watching
+  // `isCartHydrated` directly wouldn't give that guarantee, since its own
+  // state update is batched together with `setItem`, a render *before*
+  // `setValue` here has had any chance to run.
+  const [cartApplied, setCartApplied] = useState(false);
   useEffect(() => {
-    if (!cartItem) return;
-    const variant = product.variants.find((v) => v.id === cartItem.variantId)?.id ?? product.variants[0].id;
-    setValue("variantId", variant);
-    setValue("quantity", cartItem.quantity);
-  }, [cartItem, setValue]);
+    if (!isCartHydrated) return;
+    if (cartItem) {
+      const variant = product.variants.find((v) => v.id === cartItem.variantId)?.id ?? product.variants[0].id;
+      setValue("variantId", variant);
+      setValue("quantity", cartItem.quantity);
+    }
+    setCartApplied(true);
+  }, [isCartHydrated, cartItem, setValue]);
 
-  // Fired once, as soon as the checkout page's own price data has had a
-  // chance to load — "beginning checkout" is a one-time thing per visit to
-  // this page, not something to re-fire as the wizard's own fields change.
+  // Fired once, as soon as BOTH the checkout page's own price data and the
+  // cart's localStorage-hydrated variant/quantity have settled — "beginning
+  // checkout" is a one-time thing per visit to this page, not something to
+  // re-fire as the wizard's own fields change. Waiting on both (not just
+  // kits loading) matters: either one can settle first depending on
+  // network timing, and firing before `cartApplied` would report the wrong
+  // variant/value.
   const hasFiredInitiateCheckout = useRef(false);
   useEffect(() => {
-    if (areKitsLoading || hasFiredInitiateCheckout.current) return;
+    if (areKitsLoading || !cartApplied || hasFiredInitiateCheckout.current) return;
     hasFiredInitiateCheckout.current = true;
     const numItems = Number(quantity) || 1;
     trackMetaPixelEvent("InitiateCheckout", {
@@ -154,8 +168,8 @@ export function CheckoutForm() {
       currency: "EUR",
       num_items: numItems,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally captures whatever quantity/price/variant are current the moment loading finishes, not a dependency to re-run on
-  }, [areKitsLoading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally captures whatever quantity/price/variant are current the moment both have settled, not a dependency to re-run on
+  }, [areKitsLoading, cartApplied]);
 
   // Fired exactly once per order, however this component's state settles
   // into "success" (COD orders land here directly; iCard orders land here

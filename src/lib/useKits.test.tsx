@@ -37,15 +37,15 @@ describe("useKits — inside a KitsProvider", () => {
     expect(result.current.kits).toEqual([seededKit]);
   });
 
-  it("quietly refreshes from /api/kits in the background, updating if the data has changed", async () => {
+  it("never calls /api/kits itself — the seed is already as fresh as a reload would be", async () => {
     const seededKit = defaultKitDetails("christmas-magic");
-    const freshKit = { ...seededKit, priceEur: 39.99 };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ kits: [freshKit] }), { status: 200 })));
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
 
-    const { result } = renderHook(() => useKits(), {
+    renderHook(() => useKits(), {
       wrapper: ({ children }) => <KitsProvider initialKits={[seededKit]}>{children}</KitsProvider>,
     });
 
-    await waitFor(() => expect(result.current.kits).toEqual([freshKit]));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

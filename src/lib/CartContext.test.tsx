@@ -17,6 +17,13 @@ describe("CartContext", () => {
     expect(result.current.isOpen).toBe(false);
   });
 
+  it("flips isHydrated to true once the initial localStorage read has run", async () => {
+    const { result } = renderHook(() => useCart(), { wrapper });
+
+    expect(result.current.isHydrated).toBe(false);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+  });
+
   it("addToCart stores the item in state and persists it to localStorage", async () => {
     const { result } = renderHook(() => useCart(), { wrapper });
 
