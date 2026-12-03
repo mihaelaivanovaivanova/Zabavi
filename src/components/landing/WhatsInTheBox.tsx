@@ -54,6 +54,7 @@ export function WhatsInTheBox() {
                 src="/images/bonus-banner.webp"
                 alt=""
                 aria-hidden="true"
+                loading="lazy"
                 className="absolute inset-0 h-full w-full object-fill"
               />
               <div className="relative">

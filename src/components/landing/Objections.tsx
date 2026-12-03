@@ -79,6 +79,7 @@ export function Objections() {
                         src="/images/objection-bubble-question.webp"
                         alt=""
                         aria-hidden="true"
+                        loading="lazy"
                         className="absolute inset-0 h-full w-full object-fill"
                       />
                       <p className="relative text-center text-ink-900">{item.question}</p>
@@ -100,6 +101,7 @@ export function Objections() {
                         src="/images/objection-bubble-answer.webp"
                         alt=""
                         aria-hidden="true"
+                        loading="lazy"
                         className="absolute inset-0 h-full w-full object-fill"
                       />
                       <p className="relative text-center text-ink-800">{item.answer}</p>
@@ -117,6 +119,7 @@ export function Objections() {
             src="/images/illustrations/objection-thinking.webp"
             alt=""
             aria-hidden="true"
+            loading="lazy"
             className="w-40 object-contain"
           />
           {/* eslint-disable-next-line @next/next/no-img-element -- decorative character illustration, not a content photo */}
@@ -124,6 +127,7 @@ export function Objections() {
             src="/images/illustrations/objection-happy.webp"
             alt=""
             aria-hidden="true"
+            loading="lazy"
             className="w-40 object-contain"
           />
         </div>
@@ -136,6 +140,7 @@ export function Objections() {
             src="/images/illustrations/objection-thinking.webp"
             alt=""
             aria-hidden="true"
+            loading="lazy"
             className="absolute top-1/2 -left-64 w-64 -translate-y-1/2 object-contain lg:-left-96 lg:w-96"
           />
           {/* eslint-disable-next-line @next/next/no-img-element -- decorative character illustration, not a content photo */}
@@ -143,6 +148,7 @@ export function Objections() {
             src="/images/illustrations/objection-happy.webp"
             alt=""
             aria-hidden="true"
+            loading="lazy"
             className="absolute top-1/2 -right-64 w-64 -translate-y-1/2 object-contain lg:-right-96 lg:w-96"
           />
 
@@ -156,6 +162,7 @@ export function Objections() {
                       src="/images/objection-bubble-question.webp"
                       alt=""
                       aria-hidden="true"
+                      loading="lazy"
                       className="absolute inset-0 h-full w-full object-fill"
                     />
                     <p className="relative text-center text-ink-900">{item.question}</p>
@@ -168,6 +175,7 @@ export function Objections() {
                       src="/images/objection-bubble-answer.webp"
                       alt=""
                       aria-hidden="true"
+                      loading="lazy"
                       className="absolute inset-0 h-full w-full object-fill"
                     />
                     <p className="relative text-center text-ink-800">{item.answer}</p>

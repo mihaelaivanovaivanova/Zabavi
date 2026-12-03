@@ -43,6 +43,7 @@ export function IllustrationsShowcase() {
                 <img
                   src={image.url}
                   alt={image.alt}
+                  loading="lazy"
                   className="aspect-[3/4] w-full rounded-2xl object-cover"
                   style={{ objectPosition: `${image.focalX ?? 50}% ${image.focalY ?? 50}%` }}
                 />

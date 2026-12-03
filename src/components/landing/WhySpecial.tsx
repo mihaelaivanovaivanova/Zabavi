@@ -10,6 +10,7 @@ export function WhySpecial() {
           src="/images/heart-banner.webp"
           alt=""
           aria-hidden="true"
+          loading="lazy"
           className="relative top-6 h-auto w-full sm:top-0"
         />
         <div className="absolute inset-0 flex items-center justify-center p-10 sm:p-16">

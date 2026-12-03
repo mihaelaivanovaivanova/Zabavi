@@ -9,13 +9,23 @@ interface ProductGalleryProps {
   images: PlaceholderImageData[];
 }
 
-function GalleryImage({ image, aspect }: { image: PlaceholderImageData; aspect: "square" }) {
+function GalleryImage({
+  image,
+  aspect,
+  priority = false,
+}: {
+  image: PlaceholderImageData;
+  aspect: "square";
+  priority?: boolean;
+}) {
   if (image.url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
       <img
         src={image.url}
         alt={image.alt}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         className="aspect-square w-full rounded-2xl object-cover"
         style={{ objectPosition: `${image.focalX ?? 50}% ${image.focalY ?? 50}%` }}
       />
@@ -44,7 +54,11 @@ export function ProductGallery({ images }: ProductGalleryProps) {
 
   if (images.length <= 1) {
     const image = images[0];
-    return image ? <GalleryImage image={image} aspect="square" /> : <PlaceholderImage label="" alt="" aspect="square" />;
+    return image ? (
+      <GalleryImage image={image} aspect="square" priority />
+    ) : (
+      <PlaceholderImage label="" alt="" aspect="square" />
+    );
   }
 
   return (
@@ -56,7 +70,7 @@ export function ProductGallery({ images }: ProductGalleryProps) {
       >
         {images.map((image, i) => (
           <div key={i} className="w-full shrink-0 snap-center">
-            <GalleryImage image={image} aspect="square" />
+            <GalleryImage image={image} aspect="square" priority={i === 0} />
           </div>
         ))}
       </div>
@@ -109,6 +123,7 @@ export function ProductGallery({ images }: ProductGalleryProps) {
               <img
                 src={image.url}
                 alt={image.alt}
+                loading="lazy"
                 className="h-full w-full object-cover"
                 style={{ objectPosition: `${image.focalX ?? 50}% ${image.focalY ?? 50}%` }}
               />

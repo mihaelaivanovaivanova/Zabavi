@@ -43,6 +43,7 @@ export function StickyBuyBar({
             <img
               src={imageUrl}
               alt={imageAlt}
+              loading="lazy"
               className="h-full w-full object-cover"
               style={{ objectPosition: `${imageFocalX ?? 50}% ${imageFocalY ?? 50}%` }}
             />

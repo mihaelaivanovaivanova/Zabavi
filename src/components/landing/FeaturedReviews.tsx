@@ -70,6 +70,7 @@ export function FeaturedReviews() {
                 src={blobBackgrounds[index % blobBackgrounds.length]}
                 alt=""
                 aria-hidden="true"
+                loading="lazy"
                 className="absolute inset-0 h-full w-full object-contain"
               />
               <div className="relative flex h-full flex-col items-center justify-center px-[16%] py-[14%] text-center">

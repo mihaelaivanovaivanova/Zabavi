@@ -104,6 +104,7 @@ export function WhoItsFor() {
                   src={audience.image}
                   alt=""
                   aria-hidden="true"
+                  loading="lazy"
                   className={
                     audience.imageClassName ??
                     (isRight
@@ -122,6 +123,7 @@ export function WhoItsFor() {
                   src="/images/bonus-banner.webp"
                   alt=""
                   aria-hidden="true"
+                  loading="lazy"
                   className="absolute inset-0 h-full w-full object-fill"
                 />
                 <h3 className="relative text-lg font-semibold text-ink-900">{audience.heading}</h3>

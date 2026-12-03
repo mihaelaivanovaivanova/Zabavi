@@ -35,6 +35,7 @@ export function BeforeAfterSlider({
       <img
         src={beforeSrc}
         alt={beforeAlt}
+        loading="lazy"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         style={{ objectPosition }}
       />
@@ -43,6 +44,7 @@ export function BeforeAfterSlider({
         <img
           src={afterSrc}
           alt={afterAlt}
+          loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"
           style={{ objectPosition }}
         />

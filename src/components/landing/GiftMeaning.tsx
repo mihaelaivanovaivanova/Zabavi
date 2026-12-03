@@ -50,6 +50,7 @@ export function GiftMeaning() {
                 src="/images/gift-reason-bubble.webp"
                 alt=""
                 aria-hidden="true"
+                loading="lazy"
                 className="absolute inset-0 h-full w-full object-fill"
               />
               <p className="relative text-center text-lg italic text-ink-800">{line}</p>
@@ -72,7 +73,7 @@ export function GiftMeaning() {
         {reasons.map((reason) => (
           <div key={reason.title} className="flex gap-4 py-5">
             {/* eslint-disable-next-line @next/next/no-img-element -- decorative brush icon, not a content photo */}
-            <img src="/icons/paintbrush.webp" alt="" aria-hidden="true" className="h-12 w-12 shrink-0" />
+            <img src="/icons/paintbrush.webp" alt="" aria-hidden="true" loading="lazy" className="h-12 w-12 shrink-0" />
             <div>
               <h3 className="font-semibold text-ink-900">{reason.title}</h3>
               <p className="mt-1 text-ink-700">{reason.description}</p>

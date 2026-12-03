@@ -59,6 +59,7 @@ export function CartDrawer() {
                   <img
                     src={kit.coverImage.url}
                     alt={kit.coverImage.alt}
+                    loading="lazy"
                     className="h-full w-full object-cover"
                     style={{ objectPosition: `${kit.coverImage.focalX ?? 50}% ${kit.coverImage.focalY ?? 50}%` }}
                   />

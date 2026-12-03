@@ -141,7 +141,12 @@ export function DeliveryAndPaymentStep({
                 />
                 <span className="flex h-8 w-12 shrink-0 items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element -- real carrier logos, not an optimized remote image */}
-                  <img src={method.logo.src} alt={method.logo.alt} className="max-h-full max-w-full object-contain" />
+                  <img
+                    src={method.logo.src}
+                    alt={method.logo.alt}
+                    loading="lazy"
+                    className="max-h-full max-w-full object-contain"
+                  />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium text-ink-900">

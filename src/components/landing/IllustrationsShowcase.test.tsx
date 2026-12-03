@@ -146,4 +146,18 @@ describe("IllustrationsShowcase", () => {
     await waitFor(() => expect(screen.getAllByRole("img", { name: "Контур" })).toHaveLength(product.illustrations.length));
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   });
+
+  it("lazy-loads the illustration photos — this section is always below the fold", async () => {
+    mockFetch(
+      { heading: product.illustrationsSection.heading, intro: product.illustrationsSection.intro },
+      null,
+      product.illustrations.map(() => ({ url: "/line-art.jpg", alt: "Контур" })),
+    );
+    renderShowcase();
+
+    const images = await screen.findAllByRole("img", { name: "Контур" });
+    for (const img of images) {
+      expect(img.getAttribute("loading")).toBe("lazy");
+    }
+  });
 });
