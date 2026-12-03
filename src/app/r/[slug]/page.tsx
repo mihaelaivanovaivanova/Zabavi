@@ -1,9 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import QRCode from "qrcode";
 import { Section } from "@/components/ui/Section";
 import { LessonAccessQr, type LessonSlot } from "@/components/kit/LessonAccessQr";
-import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = { title: "Видео уроци" };
 
@@ -70,9 +68,7 @@ export default function LessonAccessPage({ params }: { params: Promise<{ slug: s
 
 async function LessonAccessContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const url = `${siteConfig.brand.url}/r/${slug}`;
-  const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, width: 280 });
   const kitName = TEST_KIT_NAMES[slug] ?? "Комплект";
 
-  return <LessonAccessQr kitName={kitName} slug={slug} url={url} qrSvg={qrSvg} lessons={lessonsForSlug(slug)} />;
+  return <LessonAccessQr kitName={kitName} slug={slug} lessons={lessonsForSlug(slug)} />;
 }

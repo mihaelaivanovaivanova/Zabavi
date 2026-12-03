@@ -15,20 +15,24 @@ export interface LessonSlot {
 interface LessonAccessQrProps {
   kitName: string;
   slug: string;
-  url: string;
-  qrSvg: string;
   lessons: LessonSlot[];
 }
 
+/** `relative z-10` matters here, not just styling: without it this painted
+ * below the thumbnail photo's `absolute` overlay (both default to the same
+ * z-index:auto stacking layer, where positioned elements always win over
+ * plain in-flow content regardless of DOM order), making the icon invisible. */
 function PlayIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-10 w-10 fill-paper-50" aria-hidden="true">
-      <path d="M8 5v14l11-7z" />
-    </svg>
+    <span className="relative z-10 flex h-14 w-14 items-center justify-center rounded-full bg-paper-50/90 shadow-md">
+      <svg viewBox="0 0 24 24" className="h-6 w-6 translate-x-0.5 fill-burgundy-800" aria-hidden="true">
+        <path d="M8 5v14l11-7z" />
+      </svg>
+    </span>
   );
 }
 
-export function LessonAccessQr({ kitName, slug, url, qrSvg, lessons }: LessonAccessQrProps) {
+export function LessonAccessQr({ kitName, slug, lessons }: LessonAccessQrProps) {
   const [openTitle, setOpenTitle] = useState<string | null>(null);
   const openLesson = lessons.find((lesson) => lesson.title === openTitle && lesson.embedUrl);
 
@@ -38,12 +42,6 @@ export function LessonAccessQr({ kitName, slug, url, qrSvg, lessons }: LessonAcc
         <h1 className="text-2xl font-semibold text-ink-900">Видео уроци</h1>
         <p className="mt-2 text-ink-700">За комплект „{kitName}“</p>
         <p className="mt-1 text-sm text-ink-700/70">Код: {slug}</p>
-
-        <div
-          className="mx-auto mt-6 w-full max-w-[280px] rounded-2xl bg-paper-50 p-4 shadow-sm"
-          dangerouslySetInnerHTML={{ __html: qrSvg }}
-        />
-        <p className="mt-4 break-all text-xs text-ink-700/70">{url}</p>
       </div>
 
       <div className="mx-auto mt-10 max-w-2xl">
