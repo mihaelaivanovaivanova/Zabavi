@@ -58,6 +58,17 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
         ],
       },
+      {
+        // Static, code-committed decorative/brand assets under public/ — no
+        // admin upload ever writes here, and their filenames aren't
+        // content-hashed like _next/static's, so Next's own default (a
+        // short few-hour Cache-Control) applied instead of the long-term
+        // immutable caching _next/static and /api/uploads/kits already get.
+        // Replacing one of these files' content means renaming it (same
+        // tradeoff as any immutable-cache static asset).
+        source: "/(images|icons|brand|shipping)/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 };
