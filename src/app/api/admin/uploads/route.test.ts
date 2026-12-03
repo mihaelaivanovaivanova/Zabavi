@@ -7,6 +7,7 @@ vi.mock("node:fs/promises", () => ({
 
 vi.mock("@/lib/optimizeImage", () => ({
   isOptimizableImage: () => true,
+  OPTIMIZED_IMAGE_EXTENSION: "webp",
   optimizeImageBuffer: vi.fn().mockResolvedValue(Buffer.from("optimized")),
 }));
 
@@ -41,6 +42,14 @@ describe("POST /api/admin/uploads — image size limit", () => {
 
     expect(response.status).toBe(200);
     expect(data.url).toMatch(/^\/api\/uploads\/kits\//);
+  });
+
+  it("stores an optimizable image (e.g. an uploaded JPEG) under a .webp filename, since it's always re-encoded to WebP", async () => {
+    const response = await POST(requestWithFile(fakeSizedFile(1024)));
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.url).toMatch(/\.webp$/);
   });
 
   it("rejects an image over the 25MB limit with a message naming that limit", async () => {

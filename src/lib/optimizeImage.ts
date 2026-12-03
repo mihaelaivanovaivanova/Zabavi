@@ -14,27 +14,20 @@ export function isOptimizableImage(contentType: string): boolean {
   return OPTIMIZABLE_CONTENT_TYPES.has(contentType);
 }
 
-/**
- * Resizes (never upscales) and recompresses an uploaded image. Keeps the
- * original format so transparency (PNG illustrations) and the existing file
- * extension/URL are preserved — only pixel dimensions and compression change.
- */
-export async function optimizeImageBuffer(input: Buffer, contentType: string): Promise<Buffer> {
-  const pipeline = sharp(input).resize({
-    width: MAX_DIMENSION_PX,
-    height: MAX_DIMENSION_PX,
-    fit: "inside",
-    withoutEnlargement: true,
-  });
+/** Every optimized image is re-encoded to this format — see `optimizeImageBuffer`. */
+export const OPTIMIZED_IMAGE_EXTENSION = "webp";
 
-  switch (contentType) {
-    case "image/jpeg":
-      return pipeline.jpeg({ quality: 82, mozjpeg: true }).toBuffer();
-    case "image/webp":
-      return pipeline.webp({ quality: 82 }).toBuffer();
-    case "image/png":
-      return pipeline.png({ compressionLevel: 9, effort: 10 }).toBuffer();
-    default:
-      return input;
-  }
+/**
+ * Resizes (never upscales) and always re-encodes to WebP, regardless of the
+ * input format. A lossless-PNG photo of a watercolor illustration was
+ * routinely 5-10x heavier than the same picture as WebP — PNG's actual
+ * purpose (crisp flat-color/transparent graphics) never applied to these
+ * admin-uploaded photos in the first place. WebP supports an alpha channel
+ * too, so a genuinely transparent PNG loses nothing by converting.
+ */
+export async function optimizeImageBuffer(input: Buffer): Promise<Buffer> {
+  return sharp(input)
+    .resize({ width: MAX_DIMENSION_PX, height: MAX_DIMENSION_PX, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
 }

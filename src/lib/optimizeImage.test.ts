@@ -13,32 +13,48 @@ describe("isOptimizableImage", () => {
 });
 
 describe("optimizeImageBuffer", () => {
-  it("downsizes an oversized PNG to the max dimension and shrinks its byte size", async () => {
+  it("downsizes an oversized PNG to the max dimension, re-encodes it as WebP, and shrinks its byte size", async () => {
     const oversized = await sharp({
       create: { width: 3000, height: 2000, channels: 4, background: { r: 200, g: 100, b: 50, alpha: 1 } },
     })
       .png()
       .toBuffer();
 
-    const optimized = await optimizeImageBuffer(oversized, "image/png");
+    const optimized = await optimizeImageBuffer(oversized);
     const metadata = await sharp(optimized).metadata();
 
+    expect(metadata.format).toBe("webp");
     expect(metadata.width).toBeLessThanOrEqual(1600);
     expect(metadata.height).toBeLessThanOrEqual(1600);
     expect(optimized.length).toBeLessThan(oversized.length);
   });
 
-  it("does not upscale an image already smaller than the max dimension", async () => {
+  it("re-encodes a JPEG as WebP without upscaling an image already smaller than the max dimension", async () => {
     const small = await sharp({
       create: { width: 400, height: 300, channels: 3, background: { r: 10, g: 20, b: 30 } },
     })
       .jpeg()
       .toBuffer();
 
-    const optimized = await optimizeImageBuffer(small, "image/jpeg");
+    const optimized = await optimizeImageBuffer(small);
     const metadata = await sharp(optimized).metadata();
 
+    expect(metadata.format).toBe("webp");
     expect(metadata.width).toBe(400);
     expect(metadata.height).toBe(300);
+  });
+
+  it("preserves transparency when converting a PNG with an alpha channel to WebP", async () => {
+    const transparentPng = await sharp({
+      create: { width: 200, height: 200, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+
+    const optimized = await optimizeImageBuffer(transparentPng);
+    const metadata = await sharp(optimized).metadata();
+
+    expect(metadata.format).toBe("webp");
+    expect(metadata.hasAlpha).toBe(true);
   });
 });
