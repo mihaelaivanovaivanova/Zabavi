@@ -71,4 +71,26 @@ describe("LessonAccessQr", () => {
     fireEvent.click(screen.getByRole("button", { name: "Затвори плейъра" }));
     expect(screen.queryByTitle("Урок 1")).not.toBeInTheDocument();
   });
+
+  it("shows the lesson's cover photo behind its play button when one is set", () => {
+    render(
+      <LessonAccessQr
+        kitName="Магията на Коледа"
+        slug="magiyata-na-koleda-f8s03jf94"
+        url="https://zabavi.bg/magiyata-na-koleda-f8s03jf94"
+        qrSvg="<svg></svg>"
+        lessons={[
+          {
+            title: "С аромат на детство",
+            embedUrl: "https://iframe.mediadelivery.net/embed/123/abc",
+            thumbnail: { url: "/images/lessons/aroma-na-detstvo.webp", alt: "С аромат на детство" },
+          },
+          ...FOUR_PENDING_LESSONS.slice(1),
+        ]}
+      />,
+    );
+
+    const thumbnail = screen.getByAltText("С аромат на детство") as HTMLImageElement;
+    expect(thumbnail.src).toContain("/images/lessons/aroma-na-detstvo.webp");
+  });
 });

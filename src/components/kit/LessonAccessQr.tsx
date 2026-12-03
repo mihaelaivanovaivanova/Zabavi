@@ -8,6 +8,8 @@ export interface LessonSlot {
   title: string;
   /** Bunny Stream iframe embed URL for this lesson. Unset shows a "coming soon" placeholder instead. */
   embedUrl?: string;
+  /** Cover photo shown behind the play button. Unset falls back to a plain burgundy box. */
+  thumbnail?: { url: string; alt: string };
 }
 
 interface LessonAccessQrProps {
@@ -48,8 +50,8 @@ export function LessonAccessQr({ kitName, slug, url, qrSvg, lessons }: LessonAcc
         {/* The player only mounts once a lesson is picked, so the page stays
             light on a phone instead of loading 4 embedded players upfront. */}
         {openLesson?.embedUrl ? (
-          <div className="mb-6">
-            <div className="aspect-video w-full overflow-hidden rounded-2xl bg-ink-900 shadow-sm">
+          <div className="mb-6 text-center">
+            <div className="mx-auto aspect-[9/16] w-full max-w-xs overflow-hidden rounded-2xl bg-ink-900 shadow-sm">
               <iframe
                 src={openLesson.embedUrl}
                 className="h-full w-full"
@@ -79,8 +81,19 @@ export function LessonAccessQr({ kitName, slug, url, qrSvg, lessons }: LessonAcc
                     type="button"
                     onClick={() => setOpenTitle(lesson.title)}
                     aria-label={`Пусни ${lesson.title}`}
-                    className="flex aspect-[3/4] w-full items-center justify-center rounded-2xl bg-burgundy-800 transition-colors hover:bg-burgundy-700"
+                    className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-2xl bg-burgundy-800 transition-colors hover:bg-burgundy-700"
                   >
+                    {lesson.thumbnail ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- static business asset, not an optimized remote image */}
+                        <img
+                          src={lesson.thumbnail.url}
+                          alt={lesson.thumbnail.alt}
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-ink-900/30" aria-hidden="true" />
+                      </>
+                    ) : null}
                     <PlayIcon />
                   </button>
                 ) : (

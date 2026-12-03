@@ -26,9 +26,32 @@ const TEST_LESSON_VIDEOS: Record<string, (string | undefined)[]> = {
   ],
 };
 
+// Per-kit lesson titles, matching this kit's own illustration names on its
+// product page, instead of a generic "Урок N". Same hardcoded-for-now
+// approach as `TEST_LESSON_VIDEOS` above.
+const TEST_LESSON_TITLES: Record<string, string[]> = {
+  "magiyata-na-koleda-7k4p9m": ["С аромат на детство", "Семейство Коледа", "Светещи прозорчета", "Коледна подготовка"],
+};
+
+// Per-kit lesson cover photos, shown behind the play button.
+const TEST_LESSON_THUMBNAILS: Record<string, (string | undefined)[]> = {
+  "magiyata-na-koleda-7k4p9m": [
+    "/images/lessons/aroma-na-detstvo.webp",
+    "/images/lessons/semeystvo-koleda.webp",
+    "/images/lessons/svetleshti-prozorcheta.webp",
+    "/images/lessons/koledna-podgotovka.webp",
+  ],
+};
+
 function lessonsForSlug(slug: string): LessonSlot[] {
   const videos = TEST_LESSON_VIDEOS[slug] ?? [undefined, undefined, undefined, undefined];
-  return videos.map((embedUrl, index) => ({ title: `Урок ${index + 1}`, embedUrl }));
+  const titles = TEST_LESSON_TITLES[slug];
+  const thumbnails = TEST_LESSON_THUMBNAILS[slug];
+  return videos.map((embedUrl, index) => {
+    const title = titles?.[index] ?? `Урок ${index + 1}`;
+    const thumbnailUrl = thumbnails?.[index];
+    return { title, embedUrl, thumbnail: thumbnailUrl ? { url: thumbnailUrl, alt: title } : undefined };
+  });
 }
 
 export default function LessonAccessPage({ params }: { params: Promise<{ slug: string }> }) {
