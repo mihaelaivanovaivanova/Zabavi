@@ -6,7 +6,15 @@
  * consent — see `CookieConsentContext`. Unlike smisul.bg, there is no real
  * pixel ID to fall back to yet, so an unset env var means the pixel simply
  * never loads (a safe no-op), rather than inventing one.
+ *
+ * It also never loads outside the real production hostname — local dev,
+ * Railway preview deploys, etc. all share the same env var, so without this
+ * a manual test anywhere but zabavi.bg would still fire real events against
+ * the production Pixel ID (this happened: a manually-tested order was
+ * attributed to Meta as a genuine Purchase).
  */
+
+import { siteConfig } from "@/config/site";
 
 declare global {
   interface Window {
@@ -22,11 +30,40 @@ declare global {
 }
 
 const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() ?? "";
+const PRODUCTION_HOSTNAME = new URL(siteConfig.brand.url).hostname;
+
+/**
+ * Manual testing directly on the production site (e.g. a real checkout run
+ * to confirm iCard/BOX NOW end to end) must not count as a real ad
+ * conversion either. Visiting `https://zabavi.bg/?zabavi_no_pixel=1` once
+ * disables the Pixel for the rest of that browser tab's session — no code
+ * change or deploy needed, and every other part of the site (cart, order
+ * creation, email) behaves completely normally.
+ */
+const TEST_MODE_QUERY_PARAM = "zabavi_no_pixel";
+const TEST_MODE_STORAGE_KEY = "zabavi-pixel-disabled-for-session";
+
+function isTestModeActive(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (new URLSearchParams(window.location.search).get(TEST_MODE_QUERY_PARAM) === "1") {
+      window.sessionStorage.setItem(TEST_MODE_STORAGE_KEY, "1");
+    }
+    return window.sessionStorage.getItem(TEST_MODE_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function isProductionHostname(hostname: string): boolean {
+  return hostname === PRODUCTION_HOSTNAME;
+}
 
 let loaded = false;
 
 export function loadMetaPixel(): void {
   if (loaded || !META_PIXEL_ID || typeof window === "undefined") return;
+  if (!isProductionHostname(window.location.hostname) || isTestModeActive()) return;
   loaded = true;
 
   const fbq: NonNullable<Window["fbq"]> = (...args: unknown[]) => {
@@ -50,6 +87,36 @@ export function loadMetaPixel(): void {
 
   window.fbq("init", META_PIXEL_ID);
   window.fbq("track", "PageView");
+}
+
+/**
+ * Fires a standard/custom Pixel event (ViewContent, AddToCart,
+ * InitiateCheckout, Purchase, ...). A no-op whenever the Pixel hasn't
+ * loaded (consent not granted yet, wrong hostname) or test mode is active —
+ * same queuing behavior as the base snippet applies once `fbq` exists, so
+ * nothing needs to buffer calls made before that.
+ */
+export function trackMetaPixelEvent(eventName: string, params?: Record<string, unknown>): void {
+  if (typeof window === "undefined" || !window.fbq || isTestModeActive()) return;
+  window.fbq("track", eventName, params);
+}
+
+/**
+ * Like `trackMetaPixelEvent`, but fires at most once per `dedupeKey` for the
+ * whole browser tab session (sessionStorage) — for events that must never
+ * double-fire for the same real-world action, e.g. `Purchase` for a given
+ * order ID, even across a re-render or a page reload.
+ */
+export function trackMetaPixelEventOnce(dedupeKey: string, eventName: string, params?: Record<string, unknown>): void {
+  if (typeof window === "undefined") return;
+  const storageKey = `zabavi-pixel-fired-${dedupeKey}`;
+  try {
+    if (window.sessionStorage.getItem(storageKey)) return;
+    window.sessionStorage.setItem(storageKey, "1");
+  } catch {
+    // sessionStorage unavailable — fall through and fire anyway, rather than silently losing the event.
+  }
+  trackMetaPixelEvent(eventName, params);
 }
 
 /** Exposed for tests only — production code never needs to "un-load" a pixel mid-session. */

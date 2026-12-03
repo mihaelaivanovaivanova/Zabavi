@@ -2,10 +2,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { CartProvider } from "@/lib/CartContext";
+import { trackMetaPixelEvent, trackMetaPixelEventOnce } from "@/lib/metaPixel";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(""),
 }));
+
+vi.mock("@/lib/metaPixel", () => ({ trackMetaPixelEvent: vi.fn(), trackMetaPixelEventOnce: vi.fn() }));
 
 const DEFAULT_PRICING = { shippingPrices: { box_now: 0, courier: 0, speedy_office: 0, speedy_locker: 0 }, codFeeEur: 0.5 };
 const DEFAULT_LOCKERS = [{ id: "LOCKER-1721", city: "София", addressLine1: "бул. Тест 1", postalCode: "1000", name: "Тест локер" }];
@@ -61,6 +64,8 @@ async function fillCourierAddress() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  vi.mocked(trackMetaPixelEvent).mockClear();
+  vi.mocked(trackMetaPixelEventOnce).mockClear();
 });
 
 afterEach(() => {
@@ -135,6 +140,16 @@ describe("CheckoutForm — wizard", () => {
 
     await waitFor(() => expect(screen.getByText("Поръчката е получена")).toBeInTheDocument());
     expect(window.localStorage.getItem("zabavi-cart")).toBeNull();
+
+    expect(trackMetaPixelEvent).toHaveBeenCalledWith(
+      "InitiateCheckout",
+      expect.objectContaining({ content_ids: ["christmas-magic"] }),
+    );
+    expect(trackMetaPixelEventOnce).toHaveBeenCalledWith(
+      "order-123",
+      "Purchase",
+      expect.objectContaining({ content_ids: ["christmas-magic"], order_id: "order-123" }),
+    );
   });
 
   it("does not advance past step 1 when required fields are missing", async () => {

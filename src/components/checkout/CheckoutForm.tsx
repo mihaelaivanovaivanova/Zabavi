@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,6 +17,7 @@ import { checkoutFeatureFlags, product } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
 import { useCart } from "@/lib/CartContext";
 import { useKits } from "@/lib/useKits";
+import { trackMetaPixelEvent, trackMetaPixelEventOnce } from "@/lib/metaPixel";
 import { usePricing } from "@/lib/usePricing";
 import { useSettlements } from "@/lib/useSettlements";
 import { useBoxNowLockers } from "@/lib/useBoxNowLockers";
@@ -105,7 +106,7 @@ export function CheckoutForm() {
   const quantity = watch("quantity");
   const deliveryMethod = watch("deliveryMethod");
   const paymentMethod = watch("paymentMethod");
-  const { kits } = useKits();
+  const { kits, isLoading: areKitsLoading } = useKits();
   const pricing = usePricing();
   // Fired here, on mount of the whole wizard (step 1), rather than lazily
   // inside SpeedyOfficePicker/AddressFields/BoxNowLockerPicker (step 2) —
@@ -138,6 +139,39 @@ export function CheckoutForm() {
     setValue("variantId", variant);
     setValue("quantity", cartItem.quantity);
   }, [cartItem, setValue]);
+
+  // Fired once, as soon as the checkout page's own price data has had a
+  // chance to load — "beginning checkout" is a one-time thing per visit to
+  // this page, not something to re-fire as the wizard's own fields change.
+  const hasFiredInitiateCheckout = useRef(false);
+  useEffect(() => {
+    if (areKitsLoading || hasFiredInitiateCheckout.current) return;
+    hasFiredInitiateCheckout.current = true;
+    const numItems = Number(quantity) || 1;
+    trackMetaPixelEvent("InitiateCheckout", {
+      content_ids: [variantId],
+      value: activeKitPriceEur ? activeKitPriceEur * numItems : undefined,
+      currency: "EUR",
+      num_items: numItems,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally captures whatever quantity/price/variant are current the moment loading finishes, not a dependency to re-run on
+  }, [areKitsLoading]);
+
+  // Fired exactly once per order, however this component's state settles
+  // into "success" (COD orders land here directly; iCard orders land here
+  // after ICardPaymentWidget's onSuccess) — deduped by order ID, in case a
+  // future change ever makes this screen reachable again via a reload.
+  useEffect(() => {
+    if (submitState.status !== "success") return;
+    const numItems = Number(quantity) || 1;
+    trackMetaPixelEventOnce(submitState.orderId, "Purchase", {
+      content_ids: [variantId],
+      value: activeKitPriceEur ? activeKitPriceEur * numItems : undefined,
+      currency: "EUR",
+      order_id: submitState.orderId,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the transition into "success" matters; price/quantity are read from the order being confirmed, not re-tracked as live form state
+  }, [submitState]);
 
   async function goToNextStep() {
     const fieldsToValidate = step === 1 ? STEP_1_FIELDS : STEP_2_FIELDS;

@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hero } from "@/components/landing/Hero";
 import { CartProvider, useCart } from "@/lib/CartContext";
+import { trackMetaPixelEvent } from "@/lib/metaPixel";
 import { SelectedVariantProvider } from "@/lib/SelectedVariantContext";
+
+vi.mock("@/lib/metaPixel", () => ({ trackMetaPixelEvent: vi.fn() }));
 
 /** Surfaces `isOpen` as text, standing in for the cart drawer actually opening. */
 function CartOpenProbe() {
@@ -142,5 +145,33 @@ describe("Hero — add to cart", () => {
     expect(screen.getByTestId("cart-open-probe")).toHaveTextContent("false");
     fireEvent.click(screen.getByRole("button", { name: "Добави в количката" }));
     expect(screen.getByTestId("cart-open-probe")).toHaveTextContent("true");
+  });
+});
+
+describe("Hero — Meta Pixel events", () => {
+  beforeEach(() => {
+    vi.mocked(trackMetaPixelEvent).mockClear();
+  });
+
+  it("fires ViewContent once the kit price has finished loading", async () => {
+    renderHero();
+
+    await waitFor(() =>
+      expect(trackMetaPixelEvent).toHaveBeenCalledWith(
+        "ViewContent",
+        expect.objectContaining({ content_ids: ["christmas-magic"], currency: "EUR" }),
+      ),
+    );
+  });
+
+  it("fires AddToCart with the selected quantity when the button is clicked", () => {
+    renderHero();
+
+    fireEvent.click(screen.getByRole("button", { name: "Добави в количката" }));
+
+    expect(trackMetaPixelEvent).toHaveBeenCalledWith(
+      "AddToCart",
+      expect.objectContaining({ content_ids: ["christmas-magic"], currency: "EUR" }),
+    );
   });
 });

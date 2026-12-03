@@ -14,6 +14,7 @@ import { product, testimonials, visibleVariantIds } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
 import { useCart } from "@/lib/CartContext";
 import { useKits } from "@/lib/useKits";
+import { trackMetaPixelEvent } from "@/lib/metaPixel";
 import { useSelectedVariant } from "@/lib/SelectedVariantContext";
 
 export function Hero() {
@@ -24,7 +25,7 @@ export function Hero() {
     0,
     tabVariants.findIndex((variant) => variant.id === activeVariantId),
   );
-  const { kits } = useKits();
+  const { kits, isLoading: areKitsLoading } = useKits();
   const activeKit = kits.find((kit) => kit.variantId === activeVariantId);
   const resolvedVariants = product.variants.map((variant) =>
     resolveVariant(
@@ -81,6 +82,22 @@ export function Hero() {
     return () => observer.disconnect();
   }, []);
 
+  // Fired once the product's price has had a chance to load, so the event
+  // carries a real `value` whenever possible — not on every variant/price
+  // change, since "viewing the landing page" is a one-time thing per visit.
+  const hasFiredViewContent = useRef(false);
+  useEffect(() => {
+    if (areKitsLoading || hasFiredViewContent.current) return;
+    hasFiredViewContent.current = true;
+    trackMetaPixelEvent("ViewContent", {
+      content_ids: [activeVariantId],
+      content_name: product.name,
+      content_type: "product",
+      value: activeKit?.priceEur ?? undefined,
+      currency: "EUR",
+    });
+  }, [areKitsLoading, activeVariantId, activeKit?.priceEur]);
+
   const { addToCart } = useCart();
   const [justAdded, setJustAdded] = useState(false);
 
@@ -88,6 +105,13 @@ export function Hero() {
     addToCart(activeVariantId, quantity);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 2000);
+    trackMetaPixelEvent("AddToCart", {
+      content_ids: [activeVariantId],
+      content_name: product.name,
+      content_type: "product",
+      value: activeKit?.priceEur ? activeKit.priceEur * quantity : undefined,
+      currency: "EUR",
+    });
   }
 
   return (
