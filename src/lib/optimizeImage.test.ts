@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { isOptimizableImage, optimizeImageBuffer } from "@/lib/optimizeImage";
+import { generateResponsiveVariants, isOptimizableImage, optimizeImageBuffer } from "@/lib/optimizeImage";
 
 describe("isOptimizableImage", () => {
   it("accepts jpeg/png/webp and rejects everything else", () => {
@@ -56,5 +56,36 @@ describe("optimizeImageBuffer", () => {
 
     expect(metadata.format).toBe("webp");
     expect(metadata.hasAlpha).toBe(true);
+  });
+});
+
+describe("generateResponsiveVariants", () => {
+  it("produces a narrower WebP for every configured width below the image's actual width", async () => {
+    const wide = await sharp({
+      create: { width: 1600, height: 1200, channels: 3, background: { r: 10, g: 20, b: 30 } },
+    })
+      .webp()
+      .toBuffer();
+
+    const variants = await generateResponsiveVariants(wide);
+
+    expect(variants.map((variant) => variant.width)).toEqual([480, 800, 1200]);
+    for (const variant of variants) {
+      const metadata = await sharp(variant.buffer).metadata();
+      expect(metadata.format).toBe("webp");
+      expect(metadata.width).toBe(variant.width);
+    }
+  });
+
+  it("skips any configured width that isn't narrower than the source, rather than upscaling or duplicating it", async () => {
+    const small = await sharp({
+      create: { width: 600, height: 400, channels: 3, background: { r: 10, g: 20, b: 30 } },
+    })
+      .webp()
+      .toBuffer();
+
+    const variants = await generateResponsiveVariants(small);
+
+    expect(variants.map((variant) => variant.width)).toEqual([480]);
   });
 });

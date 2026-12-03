@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
+import { ResponsiveImg } from "@/components/ui/ResponsiveImg";
 import { StarRating } from "@/components/ui/StarRating";
 import { formatEur } from "@/lib/format";
 
@@ -39,11 +40,10 @@ export function StickyBuyBar({
       <div className="mx-auto flex max-w-5xl items-center gap-3">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg">
           {imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
-            <img
+            <ResponsiveImg
               src={imageUrl}
               alt={imageAlt}
-              loading="lazy"
+              sizes="48px"
               className="h-full w-full object-cover"
               style={{ objectPosition: `${imageFocalX ?? 50}% ${imageFocalY ?? 50}%` }}
             />

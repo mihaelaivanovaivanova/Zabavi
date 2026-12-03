@@ -24,4 +24,22 @@ describe("BeforeAfterSlider", () => {
     fireEvent.change(slider, { target: { value: "80" } });
     expect(slider).toHaveValue("80");
   });
+
+  it("gives both images a srcset/sizes when they're admin-uploaded kit photos", () => {
+    render(
+      <BeforeAfterSlider
+        beforeSrc="/api/uploads/kits/abc.webp"
+        beforeAlt="Контур"
+        afterSrc="/api/uploads/kits/def.webp"
+        afterAlt="Оцветена"
+        sizes="50vw"
+      />,
+    );
+
+    const before = screen.getByRole("img", { name: "Контур" });
+    const after = screen.getByRole("img", { name: "Оцветена" });
+    expect(before.getAttribute("srcset")).toContain("480w");
+    expect(before.getAttribute("sizes")).toBe("50vw");
+    expect(after.getAttribute("srcset")).toContain("480w");
+  });
 });

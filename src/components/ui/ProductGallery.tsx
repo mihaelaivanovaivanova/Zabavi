@@ -3,11 +3,15 @@
 import { useRef, useState } from "react";
 import { ArrowIcon } from "@/components/ui/ArrowIcon";
 import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
+import { ResponsiveImg } from "@/components/ui/ResponsiveImg";
 import type { PlaceholderImage as PlaceholderImageData } from "@/domain/product/types";
 
 interface ProductGalleryProps {
   images: PlaceholderImageData[];
 }
+
+/** This gallery sits in a 2-column row from `sm` up (see Hero.tsx), full-width below it. */
+const MAIN_IMAGE_SIZES = "(min-width: 640px) 50vw, 100vw";
 
 function GalleryImage({
   image,
@@ -20,10 +24,10 @@ function GalleryImage({
 }) {
   if (image.url) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
-      <img
+      <ResponsiveImg
         src={image.url}
         alt={image.alt}
+        sizes={MAIN_IMAGE_SIZES}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : undefined}
         className="aspect-square w-full rounded-2xl object-cover"
@@ -119,11 +123,10 @@ export function ProductGallery({ images }: ProductGalleryProps) {
             }`}
           >
             {image.url ? (
-              // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
-              <img
+              <ResponsiveImg
                 src={image.url}
                 alt={image.alt}
-                loading="lazy"
+                sizes="64px"
                 className="h-full w-full object-cover"
                 style={{ objectPosition: `${image.focalX ?? 50}% ${image.focalY ?? 50}%` }}
               />

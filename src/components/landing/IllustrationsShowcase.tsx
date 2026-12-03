@@ -3,6 +3,10 @@
 import { Section } from "@/components/ui/Section";
 import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
 import { BeforeAfterSlider } from "@/components/ui/BeforeAfterSlider";
+import { ResponsiveImg } from "@/components/ui/ResponsiveImg";
+
+/** Each card sits in a 2-column grid on mobile, 4-column from `lg` up — matches the grid below. */
+const ILLUSTRATION_IMAGE_SIZES = "(min-width: 1024px) 25vw, 45vw";
 import { product } from "@/config/site";
 import { useKits } from "@/lib/useKits";
 import { useSelectedVariant } from "@/lib/SelectedVariantContext";
@@ -37,13 +41,13 @@ export function IllustrationsShowcase() {
                   focalX={image.focalX}
                   focalY={image.focalY}
                   className="aspect-[3/4]"
+                  sizes={ILLUSTRATION_IMAGE_SIZES}
                 />
               ) : image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
-                <img
+                <ResponsiveImg
                   src={image.url}
                   alt={image.alt}
-                  loading="lazy"
+                  sizes={ILLUSTRATION_IMAGE_SIZES}
                   className="aspect-[3/4] w-full rounded-2xl object-cover"
                   style={{ objectPosition: `${image.focalX ?? 50}% ${image.focalY ?? 50}%` }}
                 />

@@ -5,6 +5,7 @@ import { PaymentBadges } from "@/components/landing/PaymentBadges";
 import { LinkButton } from "@/components/ui/Button";
 import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
+import { ResponsiveImg } from "@/components/ui/ResponsiveImg";
 import { product } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
 import { useCart } from "@/lib/CartContext";
@@ -55,11 +56,10 @@ export function CartDrawer() {
             <div className="flex gap-3 border-b border-lavender-200 pb-4">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg">
                 {kit?.coverImage?.url ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image
-                  <img
+                  <ResponsiveImg
                     src={kit.coverImage.url}
                     alt={kit.coverImage.alt}
-                    loading="lazy"
+                    sizes="80px"
                     className="h-full w-full object-cover"
                     style={{ objectPosition: `${kit.coverImage.focalX ?? 50}% ${kit.coverImage.focalY ?? 50}%` }}
                   />

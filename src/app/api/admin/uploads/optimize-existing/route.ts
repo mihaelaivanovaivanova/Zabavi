@@ -1,8 +1,9 @@
 import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { OPTIMIZED_IMAGE_EXTENSION, isOptimizableImage, optimizeImageBuffer } from "@/lib/optimizeImage";
+import { OPTIMIZED_IMAGE_EXTENSION, generateResponsiveVariants, isOptimizableImage, optimizeImageBuffer } from "@/lib/optimizeImage";
 import { optimizeVideoBuffer } from "@/lib/optimizeVideo";
+import { responsiveVariantUrl } from "@/lib/responsiveImage";
 import { UPLOADS_DIR } from "@/lib/uploads";
 import { product } from "@/config/site";
 import { kitRepository } from "@/infrastructure/repositories/kitRepository";
@@ -16,6 +17,19 @@ const CONTENT_TYPE_BY_EXTENSION: Record<string, string> = {
 };
 
 const UPLOADS_URL_PREFIX = "/api/uploads/kits/";
+
+/** A file this same endpoint generated as a narrower `srcset` companion (see responsiveImage.ts) — a derived artifact, not a primary upload to re-process on its own. */
+const RESPONSIVE_VARIANT_PATTERN = /-\d+w\.[a-z0-9]+$/;
+
+async function writeResponsiveVariants(url: string, optimized: Buffer): Promise<void> {
+  const variants = await generateResponsiveVariants(optimized);
+  await Promise.all(
+    variants.map((variant) => {
+      const variantFilename = responsiveVariantUrl(url, variant.width).slice(UPLOADS_URL_PREFIX.length);
+      return writeFile(path.join(/* turbopackIgnore: true */ UPLOADS_DIR, variantFilename), variant.buffer);
+    }),
+  );
+}
 
 function renameImage(image: KitImage | null, renameMap: Map<string, string>, markChanged: () => void): KitImage | null {
   if (!image || !image.url.startsWith(UPLOADS_URL_PREFIX)) return image;
@@ -81,6 +95,8 @@ export async function POST() {
   const errors: Array<{ filename: string; message: string }> = [];
 
   for (const filename of filenames) {
+    if (RESPONSIVE_VARIANT_PATTERN.test(filename)) continue;
+
     try {
       const extension = filename.split(".").pop() ?? "";
       const filePath = path.join(/* turbopackIgnore: true */ UPLOADS_DIR, filename);
@@ -98,6 +114,7 @@ export async function POST() {
         } else if (optimized.length < original.length) {
           await writeFile(filePath, optimized);
         }
+        await writeResponsiveVariants(`${UPLOADS_URL_PREFIX}${newFilename}`, optimized);
 
         processed += 1;
         bytesBefore += original.length;

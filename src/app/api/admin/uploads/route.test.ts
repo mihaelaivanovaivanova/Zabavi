@@ -9,12 +9,17 @@ vi.mock("@/lib/optimizeImage", () => ({
   isOptimizableImage: () => true,
   OPTIMIZED_IMAGE_EXTENSION: "webp",
   optimizeImageBuffer: vi.fn().mockResolvedValue(Buffer.from("optimized")),
+  generateResponsiveVariants: vi.fn().mockResolvedValue([
+    { width: 480, buffer: Buffer.from("480w") },
+    { width: 800, buffer: Buffer.from("800w") },
+  ]),
 }));
 
 vi.mock("@/lib/optimizeVideo", () => ({
   optimizeVideoBuffer: vi.fn().mockResolvedValue(Buffer.from("optimized")),
 }));
 
+import { writeFile } from "node:fs/promises";
 import { POST } from "@/app/api/admin/uploads/route";
 
 // Built via a fake `formData()` rather than a real multipart round-trip
@@ -58,5 +63,17 @@ describe("POST /api/admin/uploads — image size limit", () => {
 
     expect(response.status).toBe(400);
     expect(data.error).toBe("Файлът е твърде голям (макс. 25MB).");
+  });
+
+  it("also writes a narrower file for every generated responsive variant, next to the full-size upload", async () => {
+    vi.mocked(writeFile).mockClear();
+
+    const response = await POST(requestWithFile(fakeSizedFile(1024)));
+    const data = await response.json();
+    const stem = data.url.replace("/api/uploads/kits/", "").replace(".webp", "");
+
+    const writtenPaths = vi.mocked(writeFile).mock.calls.map((call) => String(call[0]));
+    expect(writtenPaths.some((p) => p.endsWith(`${stem}-480w.webp`))).toBe(true);
+    expect(writtenPaths.some((p) => p.endsWith(`${stem}-800w.webp`))).toBe(true);
   });
 });

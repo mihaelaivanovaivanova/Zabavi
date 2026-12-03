@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { OPTIMIZED_IMAGE_EXTENSION, isOptimizableImage, optimizeImageBuffer } from "@/lib/optimizeImage";
+import { OPTIMIZED_IMAGE_EXTENSION, generateResponsiveVariants, isOptimizableImage, optimizeImageBuffer } from "@/lib/optimizeImage";
 import { optimizeVideoBuffer } from "@/lib/optimizeVideo";
+import { responsiveVariantUrl } from "@/lib/responsiveImage";
 import { UPLOADS_DIR } from "@/lib/uploads";
 
 /**
@@ -67,15 +68,28 @@ export async function POST(request: Request) {
 
   let extension = EXTENSION_BY_TYPE[file.type];
   let bytes: Buffer = Buffer.from(await file.arrayBuffer());
+  let isImage = false;
   if (isOptimizableImage(file.type)) {
     bytes = await optimizeImageBuffer(bytes);
     extension = OPTIMIZED_IMAGE_EXTENSION;
+    isImage = true;
   } else if (file.type === "video/mp4") {
     bytes = await optimizeVideoBuffer(bytes);
   }
   const filename = `${randomUUID()}.${extension}`;
+  const url = `/api/uploads/kits/${filename}`;
   // turbopackIgnore: writing to a runtime upload directory, not a build input to trace/bundle.
   await writeFile(path.join(/* turbopackIgnore: true */ UPLOADS_DIR, filename), bytes);
 
-  return NextResponse.json({ url: `/api/uploads/kits/${filename}` });
+  if (isImage) {
+    const variants = await generateResponsiveVariants(bytes);
+    await Promise.all(
+      variants.map((variant) => {
+        const variantFilename = responsiveVariantUrl(url, variant.width).slice("/api/uploads/kits/".length);
+        return writeFile(path.join(/* turbopackIgnore: true */ UPLOADS_DIR, variantFilename), variant.buffer);
+      }),
+    );
+  }
+
+  return NextResponse.json({ url });
 }

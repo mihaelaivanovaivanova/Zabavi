@@ -25,6 +25,10 @@ vi.mock("@/lib/optimizeImage", () => ({
   isOptimizableImage: (contentType: string) => ["image/jpeg", "image/png", "image/webp"].includes(contentType),
   OPTIMIZED_IMAGE_EXTENSION: "webp",
   optimizeImageBuffer: vi.fn(async (_input: Buffer) => Buffer.from("optimized-webp-bytes")),
+  generateResponsiveVariants: vi.fn(async (_input: Buffer) => [
+    { width: 480, buffer: Buffer.from("480w") },
+    { width: 800, buffer: Buffer.from("800w") },
+  ]),
 }));
 
 vi.mock("@/lib/optimizeVideo", () => ({
@@ -70,6 +74,23 @@ describe("POST /api/admin/uploads/optimize-existing", () => {
       Buffer.from("optimized-webp-bytes"),
     );
     expect(unlinkMock).toHaveBeenCalledWith(expect.stringContaining("old-cover.png"));
+
+    expect(writeFileMock).toHaveBeenCalledWith(expect.stringContaining("old-cover-480w.webp"), Buffer.from("480w"));
+    expect(writeFileMock).toHaveBeenCalledWith(expect.stringContaining("old-cover-800w.webp"), Buffer.from("800w"));
+  });
+
+  it("skips a file it previously generated as a responsive variant, instead of re-processing it as a primary upload", async () => {
+    fsState.files = {
+      "photo.webp": Buffer.from("main image"),
+      "photo-480w.webp": Buffer.from("480w"),
+      "photo-800w.webp": Buffer.from("800w"),
+    };
+    kitStore.clear();
+
+    const response = await POST();
+    const data = await response.json();
+
+    expect(data.processed).toBe(1);
   });
 
   it("does not rename or touch any kit when the file is already WebP", async () => {

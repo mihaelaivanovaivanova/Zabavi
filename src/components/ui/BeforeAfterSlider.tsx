@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ResponsiveImg } from "@/components/ui/ResponsiveImg";
 
 /**
  * Drag slider that reveals `afterSrc` (e.g. a colored illustration) over
@@ -17,6 +18,7 @@ export function BeforeAfterSlider({
   focalX = 50,
   focalY = 50,
   className = "",
+  sizes = "(min-width: 1024px) 25vw, 45vw",
 }: {
   beforeSrc: string;
   beforeAlt: string;
@@ -25,26 +27,25 @@ export function BeforeAfterSlider({
   focalX?: number;
   focalY?: number;
   className?: string;
+  sizes?: string;
 }) {
   const [percent, setPercent] = useState(50);
   const objectPosition = `${focalX}% ${focalY}%`;
 
   return (
     <div className={`relative w-full select-none overflow-hidden rounded-2xl ${className}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image */}
-      <img
+      <ResponsiveImg
         src={beforeSrc}
         alt={beforeAlt}
-        loading="lazy"
+        sizes={sizes}
         className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         style={{ objectPosition }}
       />
       <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- admin-uploaded asset, not an optimized remote image */}
-        <img
+        <ResponsiveImg
           src={afterSrc}
           alt={afterAlt}
-          loading="lazy"
+          sizes={sizes}
           className="absolute inset-0 h-full w-full object-cover"
           style={{ objectPosition }}
         />
