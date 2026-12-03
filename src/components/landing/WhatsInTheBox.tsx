@@ -26,6 +26,7 @@ export function WhatsInTheBox() {
             poster={thumbnailUrl}
             controls
             playsInline
+            preload="none"
             className="order-2 aspect-[9/16] w-full max-w-sm mx-auto rounded-2xl bg-ink-900/5 object-cover sm:order-1"
           />
         ) : (

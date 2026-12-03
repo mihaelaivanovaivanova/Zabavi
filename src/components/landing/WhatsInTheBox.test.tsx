@@ -77,6 +77,10 @@ describe("WhatsInTheBox", () => {
     });
     expect(video).toHaveAttribute("src", "/api/uploads/kits/video.mp4");
     expect(video).toHaveAttribute("poster", "/api/uploads/kits/poster.png");
+    // preload="none" — the poster already shows a frame, so the actual video
+    // bytes (hundreds of KB) shouldn't be fetched until the visitor presses
+    // play, competing with the hero image for bandwidth on first load.
+    expect(video).toHaveAttribute("preload", "none");
   });
 
   it("renders the video without a poster attribute when no thumbnail is set", async () => {

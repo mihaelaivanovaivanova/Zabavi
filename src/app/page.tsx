@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { Header } from "@/components/landing/Header";
 import { TopAnnouncementBar } from "@/components/landing/TopAnnouncementBar";
 import { BoxNowBadge } from "@/components/landing/BoxNowBadge";
@@ -17,11 +19,20 @@ import { Objections } from "@/components/landing/Objections";
 import { FinalCta } from "@/components/landing/FinalCta";
 import { Footer } from "@/components/landing/Footer";
 import { product } from "@/config/site";
+import { kitRepository } from "@/infrastructure/repositories/kitRepository";
+import type { KitDetails } from "@/domain/kit/types";
+import { KitsProvider } from "@/lib/KitsContext";
 import { SelectedVariantProvider } from "@/lib/SelectedVariantContext";
 
-export default function HomePage() {
+/**
+ * Shared between the real, server-fetched render and the Suspense fallback
+ * below — same markup either way, just with or without real kit data, so a
+ * slow/failed fetch degrades to exactly today's behavior instead of a
+ * visibly different page swapping in underneath the visitor.
+ */
+function HomeContent({ kits }: { kits: KitDetails[] }) {
   return (
-    <>
+    <KitsProvider initialKits={kits}>
       <TopAnnouncementBar />
       <Header />
       <BoxNowBadge />
@@ -44,6 +55,28 @@ export default function HomePage() {
         <FinalCta />
       </main>
       <Footer />
-    </>
+    </KitsProvider>
+  );
+}
+
+/**
+ * Fetches kit prices/photos server-side and seeds `useKits()` with them
+ * (via `KitsProvider`) — see KitsContext.tsx for why: without this, the
+ * hero photo wasn't present in the HTML at all until after hydration and a
+ * client-side `/api/kits` round trip, measured as the single largest
+ * contributor to a slow LCP (~1.3s of pure "resource load delay" before the
+ * browser even started downloading it).
+ */
+async function HomeContentWithKits() {
+  await connection();
+  const kits = await kitRepository.getMany(product.variants.map((variant) => variant.id));
+  return <HomeContent kits={kits} />;
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<HomeContent kits={[]} />}>
+      <HomeContentWithKits />
+    </Suspense>
   );
 }
