@@ -1,4 +1,5 @@
 import { calculateTotals } from "@/domain/cart/calculateTotals";
+import { checkoutFeatureFlags } from "@/config/site";
 import type { OrderDraft } from "@/domain/order/types";
 import {
   ShippingProviderError,
@@ -36,6 +37,11 @@ export class SpeedyApiProvider implements ShippingProvider {
     const totals = await calculateTotals(order.items, {
       paymentMethod: order.paymentMethod,
       deliveryMethod: order.shippingDetails.method,
+      // Must mirror checkout/route.ts's own `calculateTotals` call exactly —
+      // otherwise a disabled COD fee feature flag is silently ignored here
+      // and Speedy ends up collecting more cash than the customer ever saw
+      // or agreed to at checkout.
+      includeCodFee: checkoutFeatureFlags.codFeeEnabled,
     });
     if (!totals.isPriceConfirmed || totals.totalEur === null) {
       throw new ShippingProviderError(

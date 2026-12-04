@@ -12,6 +12,7 @@ vi.mock("@/domain/cart/calculateTotals", async (importOriginal) => {
   return { calculateTotals: vi.fn(actual.calculateTotals) };
 });
 import { calculateTotals } from "@/domain/cart/calculateTotals";
+import { checkoutFeatureFlags } from "@/config/site";
 
 function makeOrder(overrides: Partial<OrderDraft> = {}): OrderDraft {
   return {
@@ -67,5 +68,18 @@ describe("SpeedyApiProvider", () => {
     await new SpeedyApiProvider().createShipment(order);
 
     expect(createSpeedyShipmentMock).toHaveBeenCalledWith(expect.objectContaining({ orderNumber: "ZB-261127-A4F2" }));
+  });
+
+  it("passes the site's COD fee feature flag through to calculateTotals, instead of defaulting to including it", async () => {
+    // Regression test: this call used to omit `includeCodFee` entirely, so
+    // calculateTotals defaulted to applying the COD fee even while
+    // checkoutFeatureFlags.codFeeEnabled is false — meaning Speedy collected
+    // more cash on delivery than the customer ever saw or agreed to at
+    // checkout.
+    await expect(new SpeedyApiProvider().createShipment(makeOrder())).rejects.toThrow();
+    expect(calculateTotals).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ includeCodFee: checkoutFeatureFlags.codFeeEnabled }),
+    );
   });
 });
