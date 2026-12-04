@@ -85,7 +85,9 @@ export interface OrderDraft {
   /** Computed once at checkout time from `calculateTotals` — `null` while the kit's price is still TBD. */
   totalEur: number | null;
   /** The same figures broken out, snapshotted once at checkout so the detail page never re-derives a value that could drift if a kit's price changes later. */
-  totalsSnapshot?: { subtotalEur: number | null; shippingEur: number | null; codFeeEur: number | null };
+  totalsSnapshot?: { subtotalEur: number | null; shippingEur: number | null; codFeeEur: number | null; discountEur?: number };
+  /** The promo code redeemed for this order, if any — a plain string snapshot (survives the code later being deleted), never re-derived from live code state. */
+  discountCode?: string;
   /** The live carrier's own reference (BOX NOW `referenceNumber` / Speedy tracking id) — set only when a real shipment was created, never for the demo stub. */
   trackingNumber?: string;
   /** Carrier-level shipment status, distinct from the order's own `status` — see `ShipmentStatus`'s own doc comment. Updated by the tracking-sync service and the admin cancel-shipment action. */

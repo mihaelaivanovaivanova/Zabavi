@@ -17,13 +17,14 @@ export class BoxNowApiProvider implements ShippingProvider {
       throw new ShippingProviderError("BoxNowApiProvider called with a non-BOX NOW shipping method.");
     }
 
+    // Only used for the TBD-price guard below — the invoice/collection
+    // amounts always come from `order.totalEur` (the snapshot the customer
+    // already saw/agreed to at checkout), never a value recomputed here. See
+    // speedyApiProvider.ts's own copy of this comment for why recomputing
+    // used to (and, for a discount code, still would) go stale.
     const totals = await calculateTotals(order.items, {
       paymentMethod: order.paymentMethod,
       deliveryMethod: order.shippingDetails.method,
-      // Must mirror checkout/route.ts's own `calculateTotals` call exactly —
-      // otherwise a disabled COD fee feature flag is silently ignored here
-      // and BOX NOW ends up collecting more cash than the customer ever saw
-      // or agreed to at checkout.
       includeCodFee: checkoutFeatureFlags.codFeeEnabled,
     });
     if (!totals.isPriceConfirmed || totals.totalEur === null) {
@@ -34,9 +35,9 @@ export class BoxNowApiProvider implements ShippingProvider {
 
     const result = await createBoxNowDeliveryRequest({
       orderNumber: order.id,
-      invoiceValueEur: totals.totalEur,
+      invoiceValueEur: order.totalEur ?? 0,
       paymentMode: order.paymentMethod === "cash_on_delivery" ? "cod" : "prepaid",
-      amountToBeCollectedEur: order.paymentMethod === "cash_on_delivery" ? totals.totalEur : 0,
+      amountToBeCollectedEur: order.paymentMethod === "cash_on_delivery" ? (order.totalEur ?? 0) : 0,
       destinationLockerId: order.shippingDetails.lockerId,
       customerName: order.customer.fullName,
       customerPhone: order.customer.phone,

@@ -45,6 +45,10 @@ function totalsHtml(order: OrderDraft): string {
   if (snapshot) {
     rows.push(`<tr><td>Междинна сума</td><td align="right">${formatEur(snapshot.subtotalEur)}</td></tr>`);
     rows.push(`<tr><td>Доставка</td><td align="right">${formatEur(snapshot.shippingEur)}</td></tr>`);
+    if (snapshot.discountEur) {
+      const label = order.discountCode ? `Код за отстъпка (${escapeHtml(order.discountCode)})` : "Отстъпка";
+      rows.push(`<tr><td>${label}</td><td align="right">−${formatEur(snapshot.discountEur)}</td></tr>`);
+    }
     if (snapshot.codFeeEur) {
       rows.push(`<tr><td>Такса наложен платеж</td><td align="right">${formatEur(snapshot.codFeeEur)}</td></tr>`);
     }

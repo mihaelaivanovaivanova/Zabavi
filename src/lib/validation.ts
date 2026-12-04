@@ -36,6 +36,7 @@ export const checkoutSchema = z
     invoiceVatNumber: z.string().trim().optional(),
     giftMessage: z.string().trim().max(300, "Личното послание е твърде дълго.").optional(),
     quantity: z.number().int().min(1, "Количеството трябва да е поне 1.").max(10, "Максимум 10 броя."),
+    discountCode: z.string().trim().max(50).optional(),
   })
   .superRefine((values, ctx) => {
     const hasOwnShippingAddress = values.deliveryMethod === "courier";

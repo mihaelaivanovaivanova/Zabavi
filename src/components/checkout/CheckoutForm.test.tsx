@@ -25,6 +25,9 @@ function mockFetchForCheckout(checkoutResponse: unknown) {
       if (url.includes("/api/checkout/pricing")) {
         return Promise.resolve(new Response(JSON.stringify(DEFAULT_PRICING), { status: 200 }));
       }
+      if (url.includes("/api/checkout/discount-code/validate")) {
+        return Promise.resolve(new Response(JSON.stringify({ code: "SPRING10", discountPercent: 10 }), { status: 200 }));
+      }
       if (url.includes("/api/box-now/lockers")) {
         return Promise.resolve(new Response(JSON.stringify({ lockers: DEFAULT_LOCKERS }), { status: 200 }));
       }
@@ -172,6 +175,40 @@ describe("CheckoutForm — wizard", () => {
       "Purchase",
       expect.objectContaining({ content_ids: ["christmas-magic"], order_id: "order-123" }),
     );
+  });
+
+  it("applies a promo code and includes it in the submitted order", async () => {
+    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "christmas-magic", quantity: 1 }));
+    mockFetchForCheckout({ success: true, orderId: "order-123" });
+
+    render(
+      <CartProvider>
+        <CheckoutForm />
+      </CartProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Магията на Коледа")).toBeInTheDocument());
+
+    fireEvent.input(screen.getByPlaceholderText("Промо код"), { target: { value: "spring10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Приложи" }));
+    await waitFor(() => expect(screen.getByText("Премахни")).toBeInTheDocument());
+
+    fillStep1();
+    fireEvent.click(screen.getByRole("button", { name: "Напред" }));
+    await waitFor(() => expect(screen.getByLabelText("Населено място")).toBeInTheDocument());
+    await fillCourierAddress();
+
+    fireEvent.click(screen.getByRole("button", { name: "Напред" }));
+    await waitFor(() => expect(screen.getByText("Преглед на поръчката")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Завърши поръчката" }));
+    await waitFor(() => expect(screen.getByText("Поръчката е получена")).toBeInTheDocument());
+
+    const checkoutCall = vi
+      .mocked(fetch)
+      .mock.calls.find(([input]) => (typeof input === "string" ? input : input.toString()) === "/api/checkout");
+    const submittedBody = JSON.parse((checkoutCall?.[1] as RequestInit).body as string);
+    expect(submittedBody.discountCode).toBe("SPRING10");
   });
 
   it("does not advance past step 1 when required fields are missing", async () => {

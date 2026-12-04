@@ -3,6 +3,11 @@ import { BoxNowApiProvider } from "@/infrastructure/shipping/boxNowApiProvider";
 import type { OrderDraft } from "@/domain/order/types";
 import { checkoutFeatureFlags } from "@/config/site";
 
+const createBoxNowDeliveryRequestMock = vi.fn().mockResolvedValue({ referenceNumber: "REF-1", parcelIds: ["P-1"] });
+vi.mock("@/infrastructure/shipping/boxNowApiClient", () => ({
+  createBoxNowDeliveryRequest: (...args: unknown[]) => createBoxNowDeliveryRequestMock(...args),
+}));
+
 vi.mock("@/domain/cart/calculateTotals", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/domain/cart/calculateTotals")>();
   return { calculateTotals: vi.fn(actual.calculateTotals) };
@@ -46,6 +51,30 @@ describe("BoxNowApiProvider", () => {
     expect(calculateTotals).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ includeCodFee: checkoutFeatureFlags.codFeeEnabled }),
+    );
+  });
+
+  it("collects order.totalEur on delivery, not a value recomputed from the live catalog/discount state", async () => {
+    // Same reasoning as SpeedyApiProvider's own copy of this test: a
+    // redeemed single-use discount code would look "no longer redeemable"
+    // on a fresh recompute, silently dropping the discount and overcharging
+    // the customer. order.totalEur is the one source of truth.
+    createBoxNowDeliveryRequestMock.mockClear();
+    vi.mocked(calculateTotals).mockResolvedValueOnce({
+      subtotalEur: 100,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 100, // what a fresh recompute would (wrongly) see — no discount
+      isPriceConfirmed: true,
+    });
+    const order = makeOrder({ totalEur: 90 }); // what the customer actually paid, with the discount applied
+
+    await new BoxNowApiProvider().createShipment(order);
+
+    expect(createBoxNowDeliveryRequestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ amountToBeCollectedEur: 90, invoiceValueEur: 90 }),
     );
   });
 });

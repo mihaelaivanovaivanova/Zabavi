@@ -28,5 +28,6 @@ export const config = {
     "/api/admin/uploads/:path*",
     "/api/admin/settings/:path*",
     "/api/admin/reviews/:path*",
+    "/api/admin/discount-codes/:path*",
   ],
 };

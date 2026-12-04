@@ -34,13 +34,18 @@ export class SpeedyApiProvider implements ShippingProvider {
       throw new ShippingProviderError("SpeedyApiProvider called with a non-Speedy shipping method.");
     }
 
+    // Only used for the TBD-price guard below — the amount actually
+    // collected on delivery always comes from `order.totalEur` (the
+    // snapshot the customer already saw/agreed to at checkout), never a
+    // value recomputed here. Recomputing used to go stale in two
+    // independent ways: a disabled COD-fee flag was silently ignored, and a
+    // redeemed single-use discount code looks "no longer redeemable" on
+    // recompute (because *this* order is the one that just used its last
+    // redemption) and would have silently dropped the discount, overcharging
+    // the customer.
     const totals = await calculateTotals(order.items, {
       paymentMethod: order.paymentMethod,
       deliveryMethod: order.shippingDetails.method,
-      // Must mirror checkout/route.ts's own `calculateTotals` call exactly —
-      // otherwise a disabled COD fee feature flag is silently ignored here
-      // and Speedy ends up collecting more cash than the customer ever saw
-      // or agreed to at checkout.
       includeCodFee: checkoutFeatureFlags.codFeeEnabled,
     });
     if (!totals.isPriceConfirmed || totals.totalEur === null) {
@@ -61,7 +66,7 @@ export class SpeedyApiProvider implements ShippingProvider {
       customerPhone: order.customer.phone,
       destination,
       paymentMethod: order.paymentMethod === "cash_on_delivery" ? "cod" : "prepaid",
-      amountToCollectEur: order.paymentMethod === "cash_on_delivery" ? totals.totalEur : 0,
+      amountToCollectEur: order.paymentMethod === "cash_on_delivery" ? (order.totalEur ?? 0) : 0,
     });
 
     const destinationLabel = destination.type === "office" ? "офис/автомат на Speedy" : `адрес в ${destination.city}`;

@@ -52,6 +52,29 @@ describe("sendOrderConfirmationEmail", () => {
     await sendOrderConfirmationEmail(makeOrder({ customer: { fullName: "Иван", phone: "0888123456" } }));
     expect(sendMock).not.toHaveBeenCalled();
   });
+
+  it("shows the redeemed discount code and amount when one was applied", async () => {
+    const { sendOrderConfirmationEmail } = await import("@/infrastructure/email/orderEmails");
+    await sendOrderConfirmationEmail(
+      makeOrder({
+        discountCode: "SPRING10",
+        totalsSnapshot: { subtotalEur: 24, shippingEur: 0, codFeeEur: 1.5, discountEur: 2.4 },
+      }),
+    );
+
+    const html = sendMock.mock.calls[0][0].html as string;
+    expect(html).toContain("SPRING10");
+    expect(html).toContain("−2.40");
+  });
+
+  it("shows no discount row at all when none was applied", async () => {
+    const { sendOrderConfirmationEmail } = await import("@/infrastructure/email/orderEmails");
+    await sendOrderConfirmationEmail(makeOrder());
+
+    const html = sendMock.mock.calls[0][0].html as string;
+    expect(html).not.toContain("Код за отстъпка");
+    expect(html).not.toContain(">Отстъпка<");
+  });
 });
 
 describe("sendAdminOrderNotificationEmail", () => {

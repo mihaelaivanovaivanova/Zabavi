@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { calculateTotals } from "@/domain/cart/calculateTotals";
 import { saveShippingPrices } from "@/infrastructure/settings/shippingPricesService";
+import { discountCodeRepository } from "@/infrastructure/repositories/discountCodeRepository";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -9,7 +10,15 @@ afterEach(() => {
 describe("calculateTotals", () => {
   it("returns unconfirmed totals for an empty cart", async () => {
     const result = await calculateTotals([]);
-    expect(result).toEqual({ subtotalEur: null, shippingEur: null, codFeeEur: null, totalEur: null, isPriceConfirmed: false });
+    expect(result).toEqual({
+      subtotalEur: null,
+      shippingEur: null,
+      codFeeEur: null,
+      discountEur: null,
+      discountCode: null,
+      totalEur: null,
+      isPriceConfirmed: false,
+    });
   });
 
   it("returns unconfirmed totals when the kit price is still TBD", async () => {
@@ -36,7 +45,15 @@ describe("calculateTotals", () => {
       [{ productSlug: "test-product", variantId: "standard", quantity: 3 }],
       { priceLookup: lookup },
     );
-    expect(result).toEqual({ subtotalEur: 75, shippingEur: 0, codFeeEur: 0, totalEur: 75, isPriceConfirmed: true });
+    expect(result).toEqual({
+      subtotalEur: 75,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 75,
+      isPriceConfirmed: true,
+    });
   });
 
   it("folds the cash-on-delivery fee into the total only for that payment method", async () => {
@@ -47,13 +64,29 @@ describe("calculateTotals", () => {
       priceLookup: lookup,
       paymentMethod: "cash_on_delivery",
     });
-    expect(cod).toEqual({ subtotalEur: 25, shippingEur: 0, codFeeEur: 0.75, totalEur: 25.75, isPriceConfirmed: true });
+    expect(cod).toEqual({
+      subtotalEur: 25,
+      shippingEur: 0,
+      codFeeEur: 0.75,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 25.75,
+      isPriceConfirmed: true,
+    });
 
     const card = await calculateTotals([{ productSlug: "test-product", variantId: "standard", quantity: 1 }], {
       priceLookup: lookup,
       paymentMethod: "card_icard",
     });
-    expect(card).toEqual({ subtotalEur: 25, shippingEur: 0, codFeeEur: 0, totalEur: 25, isPriceConfirmed: true });
+    expect(card).toEqual({
+      subtotalEur: 25,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 25,
+      isPriceConfirmed: true,
+    });
   });
 
   it("suppresses the cash-on-delivery fee when includeCodFee is false, without touching its configured amount", async () => {
@@ -66,7 +99,15 @@ describe("calculateTotals", () => {
       includeCodFee: false,
     });
 
-    expect(result).toEqual({ subtotalEur: 25, shippingEur: 0, codFeeEur: 0, totalEur: 25, isPriceConfirmed: true });
+    expect(result).toEqual({
+      subtotalEur: 25,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 25,
+      isPriceConfirmed: true,
+    });
   });
 
   it("looks up the admin-configured shipping price for the given delivery method", async () => {
@@ -77,12 +118,68 @@ describe("calculateTotals", () => {
       priceLookup: lookup,
       deliveryMethod: "box_now",
     });
-    expect(boxNow).toEqual({ subtotalEur: 25, shippingEur: 2.5, codFeeEur: 0, totalEur: 27.5, isPriceConfirmed: true });
+    expect(boxNow).toEqual({
+      subtotalEur: 25,
+      shippingEur: 2.5,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 27.5,
+      isPriceConfirmed: true,
+    });
 
     const courier = await calculateTotals([{ productSlug: "test-product", variantId: "standard", quantity: 1 }], {
       priceLookup: lookup,
       deliveryMethod: "courier",
     });
     expect(courier.shippingEur).toBe(0);
+  });
+
+  it("applies a valid, redeemable discount code to the subtotal before shipping", async () => {
+    const created = await discountCodeRepository.create({
+      code: "TEST10",
+      discountPercent: 10,
+      maxUses: 5,
+      startsAt: null,
+      expiresAt: null,
+      isActive: true,
+    });
+    const lookup = () => 100;
+
+    const result = await calculateTotals([{ productSlug: "test-product", variantId: "standard", quantity: 1 }], {
+      priceLookup: lookup,
+      discountCode: "test10",
+    });
+
+    expect(result).toEqual({
+      subtotalEur: 100,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 10,
+      discountCode: "TEST10",
+      totalEur: 90,
+      isPriceConfirmed: true,
+    });
+
+    await discountCodeRepository.delete(created.id);
+  });
+
+  it("ignores an unknown/invalid discount code instead of failing the whole calculation", async () => {
+    const lookup = () => 100;
+
+    const result = await calculateTotals([{ productSlug: "test-product", variantId: "standard", quantity: 1 }], {
+      priceLookup: lookup,
+      discountCode: "DOES-NOT-EXIST",
+    });
+
+    expect(result).toEqual({
+      subtotalEur: 100,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 100,
+      isPriceConfirmed: true,
+    });
   });
 });

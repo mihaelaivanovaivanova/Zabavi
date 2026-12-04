@@ -5,6 +5,7 @@ import type { DeliveryMethodId } from "@/domain/shipping/types";
 import { kitRepository } from "@/infrastructure/repositories/kitRepository";
 import { getCodFeeEur } from "@/infrastructure/settings/checkoutSettingsService";
 import { getShippingPriceFor } from "@/infrastructure/settings/shippingPricesService";
+import { findValidDiscountCode } from "@/infrastructure/discountCodes/discountCodeService";
 
 export type VariantPriceLookup = (productSlug: string, variantId: string) => Promise<number | null> | number | null;
 
@@ -22,12 +23,16 @@ export interface CalculateTotalsOptions {
   priceLookup?: VariantPriceLookup;
   /** Lets a caller suppress the COD surcharge without touching its calculation — defaults to applying it normally. */
   includeCodFee?: boolean;
+  /** A customer-typed promo code — resolved via a preview-safe (non-redeeming) lookup; invalid/unknown codes are ignored rather than erroring the whole calculation. */
+  discountCode?: string;
 }
 
 const UNCONFIRMED_TOTALS: OrderTotals = {
   subtotalEur: null,
   shippingEur: null,
   codFeeEur: null,
+  discountEur: null,
+  discountCode: null,
   totalEur: null,
   isPriceConfirmed: false,
 };
@@ -61,11 +66,23 @@ export async function calculateTotals(
   const codFeeEur =
     options.paymentMethod === "cash_on_delivery" && options.includeCodFee !== false ? await getCodFeeEur() : 0;
 
+  let discountEur = 0;
+  let discountCode: string | null = null;
+  if (options.discountCode) {
+    const found = await findValidDiscountCode(options.discountCode);
+    if (found) {
+      discountEur = Math.round(subtotalEur * (found.discountPercent / 100) * 100) / 100;
+      discountCode = found.code;
+    }
+  }
+
   return {
     subtotalEur,
     shippingEur,
     codFeeEur,
-    totalEur: subtotalEur + shippingEur + codFeeEur,
+    discountEur,
+    discountCode,
+    totalEur: subtotalEur - discountEur + shippingEur + codFeeEur,
     isPriceConfirmed: true,
   };
 }

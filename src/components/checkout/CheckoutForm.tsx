@@ -11,7 +11,7 @@ import { CustomerInfoStep } from "@/components/checkout/CustomerInfoStep";
 import { DeliveryAndPaymentStep } from "@/components/checkout/DeliveryAndPaymentStep";
 import { OrderReviewStep } from "@/components/checkout/OrderReviewStep";
 import { ICardPaymentWidget } from "@/components/checkout/ICardPaymentWidget";
-import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
+import { CheckoutSummary, type AppliedDiscount } from "@/components/checkout/CheckoutSummary";
 import { checkoutSchema, type CheckoutFormValues } from "@/lib/validation";
 import { checkoutFeatureFlags, product } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
@@ -54,6 +54,7 @@ export function CheckoutForm() {
   const [step, setStep] = useState<WizardStep>(1);
   const [submitState, setSubmitState] = useState<SubmitState>({ status: "idle" });
   const [paymentOutcome, setPaymentOutcome] = useState<"error" | "cancelled" | null>(null);
+  const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
   const { item: cartItem, isHydrated: isCartHydrated, clearCart } = useCart();
   const searchParams = useSearchParams();
   const requestedVariant = cartItem?.variantId ?? searchParams.get("variant");
@@ -195,6 +196,16 @@ export function CheckoutForm() {
 
   function goToPreviousStep() {
     setStep((current) => (Math.max(current - 1, 1) as WizardStep));
+  }
+
+  function handleDiscountApplied(discount: AppliedDiscount) {
+    setAppliedDiscount(discount);
+    setValue("discountCode", discount.code);
+  }
+
+  function handleDiscountRemoved() {
+    setAppliedDiscount(null);
+    setValue("discountCode", undefined);
   }
 
   async function onSubmit(values: CheckoutFormValues) {
@@ -367,6 +378,9 @@ export function CheckoutForm() {
           shippingPrices={pricing.shippingPrices}
           codFeeEur={pricing.codFeeEur}
           isShippingKnown={step >= 2}
+          appliedDiscount={appliedDiscount}
+          onDiscountApplied={handleDiscountApplied}
+          onDiscountRemoved={handleDiscountRemoved}
         />
       </div>
     </form>

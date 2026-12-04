@@ -123,6 +123,12 @@ async function OrderDetailSection({ id }: { id: string }) {
                 <dt>Доставка</dt>
                 <dd>{formatEur(order.totalsSnapshot?.shippingEur ?? null)}</dd>
               </div>
+              {order.totalsSnapshot?.discountEur ? (
+                <div className="flex justify-between">
+                  <dt>Код за отстъпка{order.discountCode ? ` (${order.discountCode})` : ""}</dt>
+                  <dd>−{formatEur(order.totalsSnapshot.discountEur)}</dd>
+                </div>
+              ) : null}
               {order.paymentMethod === "cash_on_delivery" ? (
                 <div className="flex justify-between">
                   <dt>Такса наложен платеж</dt>

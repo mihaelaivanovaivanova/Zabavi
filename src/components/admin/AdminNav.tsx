@@ -7,6 +7,7 @@ const links = [
   { href: "/admin", label: "Поръчки" },
   { href: "/admin/kits", label: "Комплекти" },
   { href: "/admin/reviews", label: "Отзиви" },
+  { href: "/admin/discount-codes", label: "Промо кодове" },
   { href: "/admin/settings", label: "Настройки" },
 ];
 

@@ -4,6 +4,7 @@ import { checkoutSchema } from "@/lib/validation";
 import { getClientIp } from "@/lib/http";
 import { generateOrderNumber } from "@/lib/orderNumber";
 import { calculateTotals } from "@/domain/cart/calculateTotals";
+import { redeemDiscountCode } from "@/infrastructure/discountCodes/discountCodeService";
 import { transitionOrderStatus } from "@/domain/order/orderStatusService";
 import { getPaymentProvider } from "@/infrastructure/payments/getPaymentProvider";
 import { orderRepository } from "@/infrastructure/repositories/orderRepository";
@@ -48,8 +49,27 @@ export async function POST(request: Request) {
       paymentMethod: values.paymentMethod,
       deliveryMethod: values.deliveryMethod,
       includeCodFee: checkoutFeatureFlags.codFeeEnabled,
+      discountCode: values.discountCode,
     },
   );
+
+  // The only place a promo code is ever actually redeemed (usedCount
+  // incremented) — re-validated fresh here via an atomic guard, so a code
+  // that validated at the checkout-page "Apply" step but got exhausted by
+  // someone else in the meantime just silently fails to apply (the order
+  // still goes through at full price) rather than anything breaking. See
+  // discountCodeService.ts.
+  let appliedDiscountEur = 0;
+  let appliedDiscountCode: string | undefined;
+  if (totals.discountEur && totals.discountCode) {
+    const redeemed = await redeemDiscountCode(totals.discountCode);
+    if (redeemed) {
+      appliedDiscountEur = totals.discountEur;
+      appliedDiscountCode = redeemed.code;
+    }
+  }
+  const confirmedTotalEur =
+    totals.totalEur === null ? null : totals.totalEur + (totals.discountEur ?? 0) - appliedDiscountEur;
 
   let shippingDetails: ShippingDetails;
   switch (values.deliveryMethod) {
@@ -111,8 +131,14 @@ export async function POST(request: Request) {
     items: [{ productSlug: product.slug, variantId: values.variantId, quantity: values.quantity }],
     paymentMethod: values.paymentMethod,
     status: "awaiting_payment",
-    totalEur: totals.totalEur,
-    totalsSnapshot: { subtotalEur: totals.subtotalEur, shippingEur: totals.shippingEur, codFeeEur: totals.codFeeEur },
+    totalEur: confirmedTotalEur,
+    totalsSnapshot: {
+      subtotalEur: totals.subtotalEur,
+      shippingEur: totals.shippingEur,
+      codFeeEur: totals.codFeeEur,
+      discountEur: appliedDiscountEur,
+    },
+    discountCode: appliedDiscountCode,
     statusHistory: [{ status: "awaiting_payment", previousStatus: null, note: null, occurredAt: createdAt.toISOString() }],
     createdAt: createdAt.toISOString(),
   };

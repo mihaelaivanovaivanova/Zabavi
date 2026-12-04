@@ -60,6 +60,8 @@ describe("SpeedyApiProvider", () => {
       subtotalEur: 25.5,
       shippingEur: 0,
       codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
       totalEur: 25.5,
       isPriceConfirmed: true,
     });
@@ -81,5 +83,28 @@ describe("SpeedyApiProvider", () => {
       expect.anything(),
       expect.objectContaining({ includeCodFee: checkoutFeatureFlags.codFeeEnabled }),
     );
+  });
+
+  it("collects order.totalEur on delivery, not a value recomputed from the live catalog/discount state", async () => {
+    // A redeemed single-use discount code sits at usedCount === maxUses right
+    // after the order that just used it — recomputing totals here would see
+    // it as "no longer redeemable" and silently drop the discount, collecting
+    // more than the customer agreed to pay. order.totalEur is the one source
+    // of truth for what to actually collect.
+    createSpeedyShipmentMock.mockClear();
+    vi.mocked(calculateTotals).mockResolvedValueOnce({
+      subtotalEur: 100,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 100, // what a fresh recompute would (wrongly) see — no discount
+      isPriceConfirmed: true,
+    });
+    const order = makeOrder({ totalEur: 90 }); // what the customer actually paid, with the discount applied
+
+    await new SpeedyApiProvider().createShipment(order);
+
+    expect(createSpeedyShipmentMock).toHaveBeenCalledWith(expect.objectContaining({ amountToCollectEur: 90 }));
   });
 });
