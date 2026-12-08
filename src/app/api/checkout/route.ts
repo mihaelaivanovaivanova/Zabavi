@@ -44,17 +44,21 @@ export async function POST(request: Request) {
 
   const values = parsed.data;
 
-  // Card payment is hidden from real visitors while iCard is still being
-  // verified live (see checkoutFeatureFlags) — the UI already hides the
-  // option, but that alone doesn't stop a direct POST here, so the real
-  // gate is this check. A logged-in admin can still use it, since iCard
-  // needs a publicly reachable callback URL and can't be tested from
-  // localhost.
-  if (values.paymentMethod === "card_icard" && !checkoutFeatureFlags.cardPaymentEnabled) {
+  // Card payment and BOX NOW delivery are both hidden from real visitors
+  // while they're still being verified live (see checkoutFeatureFlags) —
+  // the UI already hides each option, but that alone doesn't stop a direct
+  // POST here, so the real gate is this check. A logged-in admin can still
+  // use either, since iCard needs a publicly reachable callback URL and BOX
+  // NOW's own fixes are best verified against its real API, neither
+  // exercisable from localhost.
+  const needsAdminGate =
+    (values.paymentMethod === "card_icard" && !checkoutFeatureFlags.cardPaymentEnabled) ||
+    (values.deliveryMethod === "box_now" && !checkoutFeatureFlags.boxNowEnabled);
+  if (needsAdminGate) {
     const isAdmin = await verifyAdminSessionToken(getCookie(request, ADMIN_SESSION_COOKIE));
     if (!isAdmin) {
       return NextResponse.json(
-        { success: false, error: "Плащането с карта не е налично в момента." },
+        { success: false, error: "Избраната опция не е налична в момента." },
         { status: 403 },
       );
     }

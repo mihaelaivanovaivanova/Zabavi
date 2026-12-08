@@ -13,17 +13,19 @@ export const metadata: Metadata = {
 };
 
 /**
- * Card payment stays hidden from real visitors (see checkoutFeatureFlags),
- * but a logged-in admin can still preview/test it live, since it needs a
- * publicly reachable callback URL and can't be exercised from localhost.
- * Reading cookies() opts this out of the static shell, so it's split out
- * into its own component and rendered behind <Suspense> below, rather than
- * at the top of the page — the rest of the page still prerenders instantly.
+ * Card payment and BOX NOW delivery both stay hidden from real visitors
+ * (see checkoutFeatureFlags), but a logged-in admin can still preview/test
+ * either live — iCard needs a publicly reachable callback URL and BOX NOW's
+ * own fixes are best verified against its real API, neither exercisable
+ * from localhost. Reading cookies() opts this out of the static shell, so
+ * it's split out into its own component and rendered behind <Suspense>
+ * below, rather than at the top of the page — the rest of the page still
+ * prerenders instantly.
  */
 export async function CheckoutFormWithAdminPreview() {
   const cookieStore = await cookies();
-  const cardPaymentPreviewEnabled = await verifyAdminSessionToken(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
-  return <CheckoutForm cardPaymentPreviewEnabled={cardPaymentPreviewEnabled} />;
+  const isAdminPreview = await verifyAdminSessionToken(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
+  return <CheckoutForm cardPaymentPreviewEnabled={isAdminPreview} boxNowPreviewEnabled={isAdminPreview} />;
 }
 
 export default function CheckoutPage() {

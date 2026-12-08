@@ -50,11 +50,19 @@ const STEP_2_FIELDS = [
   "paymentMethod",
 ] as const;
 
-export function CheckoutForm({ cardPaymentPreviewEnabled = false }: { cardPaymentPreviewEnabled?: boolean }) {
-  // Real visitors only ever see checkoutFeatureFlags.cardPaymentEnabled (off
-  // while iCard is still being verified live); an admin session additionally
-  // unlocks it just for that browser, to test without exposing it publicly.
+export function CheckoutForm({
+  cardPaymentPreviewEnabled = false,
+  boxNowPreviewEnabled = false,
+}: {
+  cardPaymentPreviewEnabled?: boolean;
+  boxNowPreviewEnabled?: boolean;
+}) {
+  // Real visitors only ever see checkoutFeatureFlags (both off while iCard
+  // and BOX NOW are still being verified live); an admin session
+  // additionally unlocks either just for that browser, to test without
+  // exposing them publicly.
   const cardPaymentEnabled = checkoutFeatureFlags.cardPaymentEnabled || cardPaymentPreviewEnabled;
+  const boxNowEnabled = checkoutFeatureFlags.boxNowEnabled || boxNowPreviewEnabled;
   const [step, setStep] = useState<WizardStep>(1);
   const [submitState, setSubmitState] = useState<SubmitState>({ status: "idle" });
   const [paymentOutcome, setPaymentOutcome] = useState<"error" | "cancelled" | null>(null);
@@ -88,10 +96,9 @@ export function CheckoutForm({ cardPaymentPreviewEnabled = false }: { cardPaymen
       city: "",
       postalCode: "",
       // box_now can't pair with cash on delivery (see handlePaymentMethodChange
-      // in DeliveryAndPaymentStep) and is hidden outright for now anyway (see
-      // checkoutFeatureFlags), so it's only a valid default alongside card
-      // payment.
-      deliveryMethod: cardPaymentEnabled && checkoutFeatureFlags.boxNowEnabled ? "box_now" : "courier",
+      // in DeliveryAndPaymentStep), so it's only a valid default alongside
+      // card payment.
+      deliveryMethod: cardPaymentEnabled && boxNowEnabled ? "box_now" : "courier",
       boxNowLockerId: "",
       boxNowLockerAddressLine1: "",
       boxNowLockerPostalCode: "",
@@ -381,6 +388,7 @@ export function CheckoutForm({ cardPaymentPreviewEnabled = false }: { cardPaymen
             codFeeEur={pricing.codFeeEur}
             shippingPrices={pricing.shippingPrices}
             cardPaymentEnabled={cardPaymentEnabled}
+            boxNowEnabled={boxNowEnabled}
           />
         ) : null}
 

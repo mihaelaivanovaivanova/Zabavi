@@ -22,9 +22,11 @@ const DEFAULT_VALUES = {
 function Harness({
   initial = DEFAULT_VALUES,
   cardPaymentEnabled = true,
+  boxNowEnabled = true,
 }: {
   initial?: Partial<CheckoutFormValues>;
   cardPaymentEnabled?: boolean;
+  boxNowEnabled?: boolean;
 }) {
   const { register, formState, watch, setValue } = useForm<CheckoutFormValues>({
     defaultValues: { ...DEFAULT_VALUES, ...initial },
@@ -38,6 +40,7 @@ function Harness({
       codFeeEur={0.5}
       shippingPrices={{ box_now: 0, courier: 0, speedy_office: 0, speedy_locker: 0 }}
       cardPaymentEnabled={cardPaymentEnabled}
+      boxNowEnabled={boxNowEnabled}
     />
   );
 }
@@ -61,7 +64,7 @@ describe("DeliveryAndPaymentStep", () => {
     expect(headings.indexOf("Начин на плащане")).toBeLessThan(headings.indexOf("Начин на доставка"));
   });
 
-  it("shows BOX NOW in the delivery method list while checkoutFeatureFlags.boxNowEnabled is on", () => {
+  it("shows BOX NOW in the delivery method list while boxNowEnabled is on", () => {
     render(<Harness />);
 
     expect(screen.getByRole("radio", { name: /BOX NOW/ })).toBeInTheDocument();
@@ -132,5 +135,12 @@ describe("DeliveryAndPaymentStep", () => {
 
     expect(screen.queryByRole("radio", { name: /Карта/ })).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Наложен платеж/ })).toBeInTheDocument();
+  });
+
+  it("hides the BOX NOW delivery option while boxNowEnabled is off", () => {
+    render(<Harness boxNowEnabled={false} />);
+
+    expect(screen.queryByRole("radio", { name: /BOX NOW/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Speedy \(до адрес\)/ })).toBeInTheDocument();
   });
 });

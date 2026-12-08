@@ -4,7 +4,7 @@ import { InputField } from "@/components/ui/Field";
 import { AddressFields } from "@/components/checkout/AddressFields";
 import { BoxNowLockerPicker, type BoxNowSelection } from "@/components/checkout/BoxNowLockerPicker";
 import { SpeedyOfficePicker } from "@/components/checkout/SpeedyOfficePicker";
-import { checkoutFeatureFlags, deliveryMethods, paymentMethods } from "@/config/site";
+import { deliveryMethods, paymentMethods } from "@/config/site";
 import { formatEur } from "@/lib/format";
 import type { CheckoutFormValues } from "@/lib/validation";
 import type { ShippingPrices } from "@/infrastructure/settings/shippingPricesService";
@@ -17,6 +17,7 @@ export function DeliveryAndPaymentStep({
   codFeeEur,
   shippingPrices,
   cardPaymentEnabled,
+  boxNowEnabled,
 }: {
   register: UseFormRegister<CheckoutFormValues>;
   errors: FieldErrors<CheckoutFormValues>;
@@ -25,6 +26,7 @@ export function DeliveryAndPaymentStep({
   codFeeEur: number;
   shippingPrices: ShippingPrices | null;
   cardPaymentEnabled: boolean;
+  boxNowEnabled: boolean;
 }) {
   const deliveryMethod = watch("deliveryMethod");
   const paymentMethod = watch("paymentMethod");
@@ -60,7 +62,9 @@ export function DeliveryAndPaymentStep({
 
   // BOX NOW is hidden for now (see checkoutFeatureFlags) — the carrier
   // integration itself isn't touched, just its entry in this list.
-  const visibleDeliveryMethods = checkoutFeatureFlags.boxNowEnabled
+  // `boxNowEnabled` also turns true for a logged-in admin previewing it
+  // live, even while the flag itself stays off for everyone else.
+  const visibleDeliveryMethods = boxNowEnabled
     ? deliveryMethods
     : deliveryMethods.filter((method) => method.id !== "box_now");
 
