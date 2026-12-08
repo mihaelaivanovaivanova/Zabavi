@@ -95,24 +95,38 @@ export function CookieConsent() {
         <div
           role="region"
           aria-label="Настройки на бисквитките"
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-lavender-200 bg-paper-50 p-4 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:p-6"
+          className="fixed inset-x-0 bottom-0 z-50 border-t border-lavender-200 bg-paper-50 p-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:p-6"
         >
-          <div className="mx-auto flex max-w-4xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-ink-700">
-              Използваме бисквитки, за да осигурим правилната работа на Сайта. Можеш да приемеш всички бисквитки или
-              да персонализираш избора си.{" "}
+          <div className="mx-auto flex max-w-4xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <p className="text-xs leading-snug text-ink-700 sm:text-sm">
+              Използваме бисквитки, за да осигурим правилната работа на Сайта.{" "}
               <Link href="/privacy" className="text-burgundy-700 hover:underline">
-                Политика за поверителност и бисквитки
+                Политика за поверителност
               </Link>
             </p>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button type="button" variant="ghost" onClick={openSettings} className="px-4 py-2">
+            <div className="flex shrink-0 gap-1.5 sm:flex-wrap sm:gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={openSettings}
+                className="min-w-0 flex-1 px-1.5 py-1.5 text-[11px] leading-tight sm:flex-none sm:px-4 sm:py-2 sm:text-sm sm:leading-normal"
+              >
                 Персонализирай
               </Button>
-              <Button type="button" variant="secondary" onClick={acceptNecessaryOnly} className="px-4 py-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={acceptNecessaryOnly}
+                className="min-w-0 flex-1 px-1.5 py-1.5 text-[11px] leading-tight sm:flex-none sm:px-4 sm:py-2 sm:text-sm sm:leading-normal"
+              >
                 Само необходими
               </Button>
-              <Button type="button" variant="primary" onClick={acceptAll} className="px-4 py-2">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={acceptAll}
+                className="min-w-0 flex-1 px-1.5 py-1.5 text-[11px] leading-tight sm:flex-none sm:px-4 sm:py-2 sm:text-sm sm:leading-normal"
+              >
                 Приеми всички
               </Button>
             </div>
