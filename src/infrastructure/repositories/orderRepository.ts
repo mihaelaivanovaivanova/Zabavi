@@ -3,6 +3,8 @@ import type { OrderDraft } from "@/domain/order/types";
 export interface OrderRepository {
   save(order: OrderDraft): Promise<void>;
   findById(id: string): Promise<OrderDraft | undefined>;
+  /** Matches an incoming iCard webhook's `Payment.OrderId` back to the order it belongs to — see `OrderDraft.paymentAttemptId`'s own doc comment for why this isn't just `findById`. */
+  findByPaymentAttemptId(attemptId: string): Promise<OrderDraft | undefined>;
   findAll(): Promise<OrderDraft[]>;
   delete(id: string): Promise<void>;
 }
@@ -21,6 +23,10 @@ export class InMemoryOrderRepository implements OrderRepository {
 
   async findById(id: string): Promise<OrderDraft | undefined> {
     return this.orders.get(id);
+  }
+
+  async findByPaymentAttemptId(attemptId: string): Promise<OrderDraft | undefined> {
+    return [...this.orders.values()].find((order) => order.paymentAttemptId === attemptId);
   }
 
   async findAll(): Promise<OrderDraft[]> {
@@ -79,6 +85,10 @@ export const orderRepository: OrderRepository = {
   async findById(id) {
     const repo = await getOrderRepositoryPromise();
     return repo.findById(id);
+  },
+  async findByPaymentAttemptId(attemptId) {
+    const repo = await getOrderRepositoryPromise();
+    return repo.findByPaymentAttemptId(attemptId);
   },
   async findAll() {
     const repo = await getOrderRepositoryPromise();

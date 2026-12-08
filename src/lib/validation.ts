@@ -37,8 +37,22 @@ export const checkoutSchema = z
     giftMessage: z.string().trim().max(300, "Личното послание е твърде дълго.").optional(),
     quantity: z.number().int().min(1, "Количеството трябва да е поне 1.").max(10, "Максимум 10 броя."),
     discountCode: z.string().trim().max(50).optional(),
+    // One combined checkbox for all three documents — same requirement as
+    // smisul.bg's per-document checkboxes (it gates order placement on
+    // every currently-published legal document being accepted), just
+    // consolidated into a single field since Zabavi's documents are static
+    // pages, not an admin-managed, versioned set.
+    acceptedTerms: z.boolean().optional(),
   })
   .superRefine((values, ctx) => {
+    if (!values.acceptedTerms) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["acceptedTerms"],
+        message: "Трябва да приемеш Общите условия, Политиката за поверителност и Правото на отказ, за да продължиш.",
+      });
+    }
+
     const hasOwnShippingAddress = values.deliveryMethod === "courier";
 
     // Shipping address, required whenever delivering straight to a street address.
@@ -55,11 +69,14 @@ export const checkoutSchema = z
     }
 
     // Billing address, required whenever there's no shipping address to double
-    // as one AND either card_icard needs one (iCard's IPGPurchase requires a
-    // billing address regardless of delivery method) or an invoice was
-    // requested — reuses the same three fields as the block above, since a
-    // courier delivery's own shipping address already covers both roles.
-    const needsBillingAddress = !hasOwnShippingAddress && (values.paymentMethod === "card_icard" || values.wantsInvoice);
+    // as one AND an invoice was requested — reuses the same three fields as
+    // the block above, since a courier delivery's own shipping address
+    // already covers both roles. card_icard does NOT require one of its own:
+    // same as smisul.bg's checkout, iCard's billing fields are just derived
+    // from whatever shipping address data already exists (see
+    // icardApiProvider.ts's resolveBillingAddress) rather than collected
+    // separately.
+    const needsBillingAddress = !hasOwnShippingAddress && values.wantsInvoice;
     if (needsBillingAddress) {
       if (!values.address || values.address.length < 5) {
         ctx.addIssue({ code: "custom", path: ["address"], message: "Въведи адрес за фактуриране." });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getICardProfilesForAdmin, saveICardEnvironmentSettings } from "@/infrastructure/settings/icardSettingsService";
+import { InvalidICardKeyError, normalizeICardKey } from "@/infrastructure/payments/icard/icardKeyNormalization";
 import type { ICardEnvironment } from "@/domain/settings/types";
 
 const updateSchema = z.object({
@@ -44,6 +45,21 @@ export async function PUT(request: Request, { params }: { params: Promise<{ envi
     return NextResponse.json({ error: "Невалидни данни.", issues: parsed.error.flatten() }, { status: 400 });
   }
 
-  await saveICardEnvironmentSettings(environment, parsed.data);
+  const values = { ...parsed.data };
+  try {
+    if (values.privateKey) {
+      values.privateKey = normalizeICardKey(values.privateKey, "private");
+    }
+    if (values.icardPublicKey) {
+      values.icardPublicKey = normalizeICardKey(values.icardPublicKey, "public");
+    }
+  } catch (error) {
+    if (error instanceof InvalidICardKeyError) {
+      return NextResponse.json({ error: error.message }, { status: 422 });
+    }
+    throw error;
+  }
+
+  await saveICardEnvironmentSettings(environment, values);
   return NextResponse.json({ data: await getICardProfilesForAdmin() });
 }

@@ -1,5 +1,6 @@
 import { ShippingProviderError, type ShipmentStatus } from "@/domain/shipping/types";
 import { getBoxNowSettings, isBoxNowConfigured } from "@/infrastructure/settings/boxNowSettingsService";
+import { normalizePhone } from "@/lib/phone";
 
 /**
  * Low-level client for BOX NOW's Partner API, per the official "BOX NOW API
@@ -134,13 +135,17 @@ export async function createBoxNowDeliveryRequest(
         locationId: config.originLocationId,
         contactName: config.originContactName,
         contactEmail: config.originContactEmail,
-        contactNumber: config.originContactNumber,
+        contactNumber: normalizePhone(config.originContactNumber),
       },
       destination: {
         locationId: input.destinationLockerId,
         contactName: input.customerName,
         contactEmail: input.customerEmail,
-        contactNumber: input.customerPhone,
+        // BOX NOW rejects anything but full international format with its
+        // own P405 "Invalid phone number" — `order.customer.phone` is kept
+        // in the "0888…" shape everywhere else (see validation.ts), so this
+        // is the one place it needs converting before being sent out.
+        contactNumber: normalizePhone(input.customerPhone),
       },
       items: [
         {
@@ -158,13 +163,52 @@ export async function createBoxNowDeliveryRequest(
   });
 
   if (!response.ok) {
-    throw new ShippingProviderError(
-      `BOX NOW delivery-requests failed with status ${response.status}: ${await response.text().catch(() => "")}`,
-    );
+    const rawBody = await response.text().catch(() => "");
+
+    // P410 ("Order number conflict... that has already been created") means
+    // BOX NOW's side already holds a delivery request for this orderNumber —
+    // most likely a prior attempt whose success we never saw (e.g. the
+    // client timed out — see BOX_NOW_REQUEST_TIMEOUT_MS — after BOX NOW had
+    // already created it server-side). orderNumber is `order.id`, this
+    // order's stable identity, so "choose another order ID" (BOX NOW's own
+    // suggested fix) isn't an option without splitting tracking across two
+    // ids — recover instead by looking up what already exists, so a retry
+    // succeeds rather than wedging the order behind an error nothing can fix.
+    if (response.status === 400 && parseErrorCode(rawBody) === "P410") {
+      const parcelIds = await lookupParcelsByOrderNumber(config, input.orderNumber);
+      if (parcelIds.length > 0) {
+        return { referenceNumber: parcelIds[0], parcelIds };
+      }
+    }
+
+    throw new ShippingProviderError(`BOX NOW delivery-requests failed with status ${response.status}: ${rawBody}`);
   }
 
   const body = (await response.json()) as { referenceNumber: string; parcels: { id: string }[] };
   return { referenceNumber: body.referenceNumber, parcelIds: body.parcels.map((p) => p.id) };
+}
+
+function parseErrorCode(rawBody: string): string | null {
+  try {
+    const parsed = JSON.parse(rawBody) as { code?: string };
+    return parsed.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** `GET parcels?orderNumber=...` — used only to recover from a P410 conflict above. */
+async function lookupParcelsByOrderNumber(config: BoxNowApiConfig, orderNumber: string): Promise<string[]> {
+  const headers = await authHeaders(config);
+  const response = await fetchWithTimeout(
+    `${config.apiUrl}/api/v1/parcels?orderNumber=${encodeURIComponent(orderNumber)}`,
+    { headers },
+  );
+  if (!response.ok) {
+    throw new ShippingProviderError(`BOX NOW parcels lookup (by orderNumber) failed with status ${response.status}`);
+  }
+  const body = (await response.json()) as { data?: { id: string }[] };
+  return (body.data ?? []).map((p) => p.id);
 }
 
 async function authHeaders(config: BoxNowApiConfig): Promise<Record<string, string>> {

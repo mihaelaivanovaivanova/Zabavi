@@ -4,8 +4,20 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/Badge";
 
-const MODAL_SCRIPT_ID = "icard-modal-js";
+// Must be exactly "ipg-io-js" — iCard's own hosted script finds itself via
+// `document.getElementsByTagName("script")["ipg-io-js"]` (a named-item
+// lookup by id) to read back its own `src` and derive the modal iframe's
+// URL. Any other id leaves iCard's script unable to find itself; after a
+// ~2s poll it gives up and fires `ipg.error` ("Cannot find container"),
+// which looks identical to a real load failure. Matches smisul.bg's own
+// `MODAL_SCRIPT_ID`.
+const MODAL_SCRIPT_ID = "ipg-io-js";
 const MODAL_MOUNT_ID = "ipg";
+/** Matches smisul.bg's own `MODAL_LOAD_TIMEOUT_MS` — a safety net for the
+ * case where the script never fires any success/error event at all (a
+ * network block to iCard's iframe sub-resource, say), which would otherwise
+ * leave the customer stuck on "Зареждане…" forever with no escape hatch. */
+const MODAL_LOAD_TIMEOUT_MS = 30_000;
 
 interface ICardPaymentWidgetProps {
   token: string;
@@ -36,9 +48,12 @@ export function ICardPaymentWidget({ token, modalJsUrl, onSuccess, onError, onCa
     const finishLoad = (error?: boolean) => {
       if (settled) return;
       settled = true;
+      window.clearTimeout(timeout);
       setIsLoading(false);
       if (error) setLoadError(true);
     };
+
+    const timeout = window.setTimeout(() => finishLoad(true), MODAL_LOAD_TIMEOUT_MS);
 
     const handleLoadSuccess = () => finishLoad();
     const handleLoadError = () => finishLoad(true);
@@ -57,11 +72,14 @@ export function ICardPaymentWidget({ token, modalJsUrl, onSuccess, onError, onCa
 
     const script = document.createElement("script");
     script.id = MODAL_SCRIPT_ID;
-    script.src = `${modalJsUrl}?token=${encodeURIComponent(token)}`;
+    script.async = true;
+    // "dark" matches smisul.bg's own hardcoded modal theme.
+    script.src = `${modalJsUrl}?token=${encodeURIComponent(token)}&theme=dark`;
     script.onerror = () => finishLoad(true);
     document.body.appendChild(script);
 
     return () => {
+      window.clearTimeout(timeout);
       document.getElementById(MODAL_SCRIPT_ID)?.remove();
       document.removeEventListener("ipg.formload.success", handleLoadSuccess);
       document.removeEventListener("ipg.loadmodal.error", handleLoadError);

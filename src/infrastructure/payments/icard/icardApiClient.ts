@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { PaymentProviderError } from "@/domain/payment/types";
 import type { ICardEnvironment, ICardEnvironmentSettings } from "@/domain/settings/types";
 import { parseFormUrlEncodedFlat, signIcardFields, verifyIcardFields } from "@/infrastructure/payments/icard/icardSignature";
 import { getICardSettings, isICardConfigured } from "@/infrastructure/settings/icardSettingsService";
+import { normalizePhone } from "@/lib/phone";
 
 /**
  * Low-level client for iCard's IPG API v4.5 ("IPG API BM ECommerce" manual),
@@ -30,20 +32,9 @@ export async function getICardCallbackIps(environment?: ICardEnvironment): Promi
   return config?.callbackIps ?? [];
 }
 
-/**
- * Bulgarian mobile numbers are normalized to E.164 (`0...` → `+359...`),
- * matching `ICardPaymentGateway::normalizePhone()` — mandatory on every
- * IPGPaymentToken request.
- */
-function normalizePhone(phone: string): string {
-  let normalized = phone.replace(/[^\d+]/g, "").trim();
-  if (normalized.startsWith("0")) {
-    normalized = `+359${normalized.slice(1)}`;
-  }
-  if (normalized !== "" && !normalized.startsWith("+")) {
-    normalized = `+${normalized}`;
-  }
-  return normalized;
+export async function getICardCurrencyNumeric(environment?: ICardEnvironment): Promise<string | null> {
+  const config = await readConfig(environment);
+  return config?.currencyNumeric ?? null;
 }
 
 /** ISO 3166-1 numeric country code for Bulgaria — the site is BG-only. */
@@ -220,8 +211,25 @@ export async function createModalSession(
   return { token, modalJsUrl: config.modalJsUrl };
 }
 
+/**
+ * iCard rejects any resubmission of an already-seen (MID, OrderID) pair with
+ * "9019 Duplicated transaction" — including on follow-up calls like
+ * Reversal/Refund, not just the original Purchase. `baseId` (the order's own
+ * id/number) was already submitted once as the OrderID for the original
+ * IPGPaymentToken call, so reusing it here would always be rejected; each
+ * operation needs its own fresh OrderID. IPG_Trnref (iCard's own reference
+ * for the original transaction) is what actually tells iCard which
+ * transaction to act on. Ported from smisul.bg's
+ * `ICardPaymentGateway::operationOrderId()`.
+ */
+function operationOrderId(baseId: string, suffix: "REV" | "RFD"): string {
+  const safe = baseId.replace(/[^A-Za-z0-9-]/g, "") || "ZAB";
+  const unique = Math.floor(Date.now() / 1000).toString(36) + randomBytes(3).toString("hex").slice(0, 6);
+  return `${safe}-${suffix}-${unique}`.slice(0, 50);
+}
+
 export async function reverseIcardPayment(
-  orderId: string,
+  baseOrderId: string,
   gatewayTransactionReference: string,
   environment?: ICardEnvironment,
 ): Promise<Record<string, unknown>> {
@@ -231,13 +239,17 @@ export async function reverseIcardPayment(
   }
 
   return callIcard(
-    { ...baseFields("IPGReversal", config), OrderID: orderId, IPG_Trnref: gatewayTransactionReference },
+    {
+      ...baseFields("IPGReversal", config),
+      OrderID: operationOrderId(baseOrderId, "REV"),
+      IPG_Trnref: gatewayTransactionReference,
+    },
     config,
   );
 }
 
 export async function refundIcardPayment(
-  orderId: string,
+  baseOrderId: string,
   gatewayTransactionReference: string,
   amountEur: number,
   customerEmail: string,
@@ -251,7 +263,7 @@ export async function refundIcardPayment(
   return callIcard(
     {
       ...baseFields("IPGRefund", config),
-      OrderID: orderId,
+      OrderID: operationOrderId(baseOrderId, "RFD"),
       IPG_Trnref: gatewayTransactionReference,
       Amount: amountEur.toFixed(2),
       Currency: config.currencyNumeric,

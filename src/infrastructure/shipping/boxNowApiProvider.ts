@@ -44,10 +44,17 @@ export class BoxNowApiProvider implements ShippingProvider {
       customerEmail: order.customer.email,
     });
 
+    // Same as smisul.bg's BoxNowShippingProvider::createShipment(), which
+    // stores `parcels.0.id` as the shipment's trackingNumber — BOX NOW's own
+    // top-level `referenceNumber` is never used for tracking, is not what
+    // GET /parcels?parcelId=... (trackBoxNowParcel) or the label/cancel
+    // endpoints expect, and isn't returned at all by the order-number-lookup
+    // recovery path in boxNowApiClient.ts.
+    const trackingNumber = result.parcelIds[0];
     return {
       isLive: true,
-      notice: `Пратка №${result.referenceNumber} е заявена към BOX NOW автомат ${order.shippingDetails.lockerId}.`,
-      referenceNumber: result.referenceNumber,
+      notice: `Пратка №${trackingNumber} е заявена към BOX NOW автомат ${order.shippingDetails.lockerId}.`,
+      referenceNumber: trackingNumber,
       parcelIds: result.parcelIds,
     };
   }

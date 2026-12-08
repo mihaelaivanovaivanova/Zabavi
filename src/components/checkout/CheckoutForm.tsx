@@ -50,10 +50,15 @@ const STEP_2_FIELDS = [
   "paymentMethod",
 ] as const;
 
-export function CheckoutForm() {
+export function CheckoutForm({ cardPaymentPreviewEnabled = false }: { cardPaymentPreviewEnabled?: boolean }) {
+  // Real visitors only ever see checkoutFeatureFlags.cardPaymentEnabled (off
+  // while iCard is still being verified live); an admin session additionally
+  // unlocks it just for that browser, to test without exposing it publicly.
+  const cardPaymentEnabled = checkoutFeatureFlags.cardPaymentEnabled || cardPaymentPreviewEnabled;
   const [step, setStep] = useState<WizardStep>(1);
   const [submitState, setSubmitState] = useState<SubmitState>({ status: "idle" });
   const [paymentOutcome, setPaymentOutcome] = useState<"error" | "cancelled" | null>(null);
+  const [isRetryingPayment, setIsRetryingPayment] = useState(false);
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
   const { item: cartItem, isHydrated: isCartHydrated, clearCart } = useCart();
   const searchParams = useSearchParams();
@@ -86,20 +91,20 @@ export function CheckoutForm() {
       // in DeliveryAndPaymentStep) and is hidden outright for now anyway (see
       // checkoutFeatureFlags), so it's only a valid default alongside card
       // payment.
-      deliveryMethod:
-        checkoutFeatureFlags.cardPaymentEnabled && checkoutFeatureFlags.boxNowEnabled ? "box_now" : "courier",
+      deliveryMethod: cardPaymentEnabled && checkoutFeatureFlags.boxNowEnabled ? "box_now" : "courier",
       boxNowLockerId: "",
       boxNowLockerAddressLine1: "",
       boxNowLockerPostalCode: "",
       speedyOfficeId: "",
       speedyOfficeLabel: "",
       speedyOfficeCity: "",
-      paymentMethod: checkoutFeatureFlags.cardPaymentEnabled ? "card_icard" : "cash_on_delivery",
+      paymentMethod: cardPaymentEnabled ? "card_icard" : "cash_on_delivery",
       wantsInvoice: false,
       invoiceCompany: "",
       invoiceVatNumber: "",
       giftMessage: "",
       quantity: defaultQuantity,
+      acceptedTerms: false,
     },
   });
 
@@ -255,6 +260,45 @@ export function CheckoutForm() {
     }
   }
 
+  /**
+   * Re-opens the iCard modal for the SAME order instead of resubmitting the
+   * form (which would place a brand-new order) — see
+   * `/api/checkout/retry-payment`'s own doc comment for why: a new order per
+   * retry would burn an already-redeemed single-use discount code again
+   * with nothing to show for it, and leave the failed first attempt behind
+   * as a confusing duplicate once the retry succeeds.
+   */
+  async function onRetryPayment() {
+    if (submitState.status !== "awaiting_card_payment") return;
+    setIsRetryingPayment(true);
+    try {
+      const response = await fetch("/api/checkout/retry-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: submitState.orderId }),
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !data.paymentWidgetToken) {
+        setPaymentOutcome("error");
+        return;
+      }
+
+      setPaymentOutcome(null);
+      setSubmitState({
+        status: "awaiting_card_payment",
+        orderId: data.orderId,
+        widgetToken: data.paymentWidgetToken,
+        modalJsUrl: data.paymentModalJsUrl,
+        shippingNotice: data.shippingNotice,
+      });
+    } catch {
+      setPaymentOutcome("error");
+    } finally {
+      setIsRetryingPayment(false);
+    }
+  }
+
   if (submitState.status === "awaiting_card_payment") {
     if (paymentOutcome === "error" || paymentOutcome === "cancelled") {
       return (
@@ -264,8 +308,8 @@ export function CheckoutForm() {
             {paymentOutcome === "cancelled" ? "Плащането е отказано" : "Плащането не беше успешно"}
           </h2>
           <p className="mt-2 text-sm text-ink-700">Можеш да опиташ отново със същите данни за поръчката.</p>
-          <Button type="button" className="mt-6" onClick={handleSubmit(onSubmit)}>
-            Опитай отново
+          <Button type="button" className="mt-6" onClick={onRetryPayment} disabled={isRetryingPayment}>
+            {isRetryingPayment ? "Зареждане…" : "Опитай отново"}
           </Button>
         </div>
       );
@@ -336,10 +380,13 @@ export function CheckoutForm() {
             setValue={setValue}
             codFeeEur={pricing.codFeeEur}
             shippingPrices={pricing.shippingPrices}
+            cardPaymentEnabled={cardPaymentEnabled}
           />
         ) : null}
 
-        {step === 3 ? <OrderReviewStep values={watch()} variantLabel={variantLabel} /> : null}
+        {step === 3 ? (
+          <OrderReviewStep values={watch()} variantLabel={variantLabel} register={register} errors={errors} />
+        ) : null}
 
         {submitState.status === "error" ? (
           <p role="alert" className="text-sm text-burgundy-600">
@@ -362,7 +409,15 @@ export function CheckoutForm() {
             </Button>
           ) : (
             <Button type="button" onClick={handleSubmit(onSubmit)} disabled={submitState.status === "submitting"}>
-              {submitState.status === "submitting" ? "Изпращане…" : "Завърши поръчката"}
+              {submitState.status === "submitting"
+                ? "Изпращане…"
+                : // card_icard doesn't complete the order yet — it only leads
+                  // to the iCard payment step (see ICardPaymentWidget.tsx) —
+                  // so the button should say so instead of claiming the order
+                  // is already done.
+                  watch("paymentMethod") === "card_icard"
+                  ? "Плащане"
+                  : "Завърши поръчката"}
             </Button>
           )}
         </div>

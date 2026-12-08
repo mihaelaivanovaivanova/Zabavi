@@ -16,6 +16,7 @@ export function DeliveryAndPaymentStep({
   setValue,
   codFeeEur,
   shippingPrices,
+  cardPaymentEnabled,
 }: {
   register: UseFormRegister<CheckoutFormValues>;
   errors: FieldErrors<CheckoutFormValues>;
@@ -23,6 +24,7 @@ export function DeliveryAndPaymentStep({
   setValue: UseFormSetValue<CheckoutFormValues>;
   codFeeEur: number;
   shippingPrices: ShippingPrices | null;
+  cardPaymentEnabled: boolean;
 }) {
   const deliveryMethod = watch("deliveryMethod");
   const paymentMethod = watch("paymentMethod");
@@ -50,7 +52,9 @@ export function DeliveryAndPaymentStep({
 
   // Card payment is hidden for now (see checkoutFeatureFlags) — only cash on
   // delivery is offered, without removing the iCard payment method itself.
-  const visiblePaymentMethods = checkoutFeatureFlags.cardPaymentEnabled
+  // `cardPaymentEnabled` also turns true for a logged-in admin previewing it
+  // live, even while the flag itself stays off for everyone else.
+  const visiblePaymentMethods = cardPaymentEnabled
     ? paymentMethods
     : paymentMethods.filter((method) => method.id !== "card_icard");
 
@@ -221,9 +225,13 @@ export function DeliveryAndPaymentStep({
       {/* A courier delivery already collects a street address above, which
           doubles as the billing address — no separate section needed there.
           Every other delivery method has no address of its own, so one is
-          collected here only once an invoice was requested (card_icard also
-          used to require it for iCard, but card payment is hidden for now —
-          see checkoutFeatureFlags). */}
+          collected here only once an invoice was requested — matches
+          validation.ts's own `needsBillingAddress` exactly (drifting from it
+          here means the "Напред" button can silently refuse to advance with
+          no visible field to explain why). card_icard does NOT trigger this
+          section on its own, same as smisul.bg's checkout — iCard's billing
+          fields are just derived from whatever shipping address data
+          already exists (see icardApiProvider.ts). */}
       {deliveryMethod !== "courier" && wantsInvoice ? (
         <AddressFields register={register} errors={errors} watch={watch} setValue={setValue} title="Адрес за фактуриране" />
       ) : null}

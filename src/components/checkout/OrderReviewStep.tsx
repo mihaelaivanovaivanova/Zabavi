@@ -1,3 +1,4 @@
+import type { FieldErrors, UseFormRegister } from "react-hook-form";
 import { deliveryMethods, paymentMethods } from "@/config/site";
 import type { CheckoutFormValues } from "@/lib/validation";
 
@@ -16,9 +17,13 @@ function deliveryAddressLine(values: CheckoutFormValues): string {
 export function OrderReviewStep({
   values,
   variantLabel,
+  register,
+  errors,
 }: {
   values: CheckoutFormValues;
   variantLabel?: string;
+  register: UseFormRegister<CheckoutFormValues>;
+  errors: FieldErrors<CheckoutFormValues>;
 }) {
   const deliveryLabel = deliveryMethods.find((method) => method.id === values.deliveryMethod)?.label ?? values.deliveryMethod;
   const paymentLabel = paymentMethods.find((method) => method.id === values.paymentMethod)?.label ?? values.paymentMethod;
@@ -78,6 +83,40 @@ export function OrderReviewStep({
           </div>
         ) : null}
       </dl>
+
+      {/* Same requirement as smisul.bg's checkout (OrderReviewStep.tsx there
+          gates order placement on every currently-published legal document
+          being accepted) — consolidated into one checkbox since Zabavi's
+          documents are static pages, not an admin-managed, versioned set. */}
+      <label className="flex items-start gap-3 rounded-xl border border-lavender-200 bg-paper-50 px-4 py-3 cursor-pointer">
+        <input type="checkbox" className="mt-1" {...register("acceptedTerms")} />
+        <span className="text-sm text-ink-800">
+          <span className="block">
+            Приемам{" "}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">
+              Общите условия
+            </a>
+            ,
+          </span>
+          <span className="block">
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+              Политиката за поверителност и бисквитки
+            </a>{" "}
+            и
+          </span>
+          <span className="block">
+            <a href="/returns" target="_blank" rel="noopener noreferrer" className="underline">
+              Правото на отказ, връщане и рекламации
+            </a>
+            .
+          </span>
+        </span>
+      </label>
+      {errors.acceptedTerms ? (
+        <p role="alert" className="text-sm text-burgundy-600">
+          {errors.acceptedTerms.message}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { getClientIp } from "@/lib/http";
-import { getICardCallbackIps, getICardPublicKey } from "@/infrastructure/payments/icard/icardApiClient";
+import { getICardCallbackIps, getICardCurrencyNumeric, getICardPublicKey } from "@/infrastructure/payments/icard/icardApiClient";
 import { parseFormUrlEncodedFlat, verifyIcardFields } from "@/infrastructure/payments/icard/icardSignature";
+import { redactIcardPayload } from "@/infrastructure/payments/icard/redactIcardPayload";
 import { paymentWebhookLogRepository } from "@/infrastructure/payments/paymentWebhookLogRepository";
 import { getActiveICardEnvironment } from "@/infrastructure/settings/icardSettingsService";
 import { orderRepository } from "@/infrastructure/repositories/orderRepository";
@@ -82,8 +83,12 @@ export async function POST(request: Request) {
     return new Response("Bad Request", { status: 400 });
   }
 
-  const orderId = asString(getPath(payload, ["Payment", "OrderId"]));
-  const order = orderId ? await orderRepository.findById(orderId) : undefined;
+  // iCard's Payment.OrderId is the per-attempt id generatePaymentAttemptId()
+  // mints fresh on every createPayment() call (first try and every retry on
+  // the same order alike) — never `order.id` itself (see
+  // OrderDraft.paymentAttemptId's own doc comment for why).
+  const paymentOrderId = asString(getPath(payload, ["Payment", "OrderId"]));
+  const order = paymentOrderId ? await orderRepository.findByPaymentAttemptId(paymentOrderId) : undefined;
   const environment = order?.paymentGatewayEnvironment ?? (await getActiveICardEnvironment());
 
   const payloadRecord = payload as Record<string, unknown>;
@@ -109,13 +114,13 @@ export async function POST(request: Request) {
   const eventType = asString(getPath(payload, ["Operation", "Type"])) ?? asString(getPath(payload, ["Payment", "Status"]));
 
   await paymentWebhookLogRepository.create({
-    orderId: order?.id ?? orderId ?? null,
+    orderId: order?.id ?? null,
     provider: PROVIDER,
     eventType: eventType ?? null,
-    providerReference: orderId ?? null,
+    providerReference: paymentOrderId ?? null,
     idempotencyKey,
     signatureValid,
-    payload,
+    payload: redactIcardPayload(payload),
     errorMessage: signatureValid
       ? order
         ? null
@@ -154,14 +159,15 @@ export async function POST(request: Request) {
   const transactionEntry: PaymentTransactionEntry = {
     type: "webhook",
     status: mappedStatus,
-    rawPayload: payload,
+    rawPayload: redactIcardPayload(payload),
     occurredAt: new Date().toISOString(),
   };
   order.paymentTransactions = [...(order.paymentTransactions ?? []), transactionEntry];
 
   // Amount/currency tampering guard: a webhook claiming a different amount
-  // than what this order was actually created for is never trusted to
-  // confirm it, regardless of what status it reports.
+  // or currency than what this order was actually created for is never
+  // trusted to confirm it, regardless of what status it reports. Ported
+  // from smisul.bg's `PaymentService::handleWebhook()`.
   const webhookAmount = getPath(payload, ["Payment", "Sum", "Amount"]);
   if (
     mappedStatus === "paid" &&
@@ -169,6 +175,13 @@ export async function POST(request: Request) {
     order.totalEur !== null &&
     Math.abs(Number(webhookAmount) - order.totalEur) > 0.005
   ) {
+    await orderRepository.save(order);
+    return new Response("OK", { status: 200 });
+  }
+
+  const webhookCurrency = asString(getPath(payload, ["Payment", "Sum", "Currency"]));
+  const expectedCurrency = await getICardCurrencyNumeric(environment);
+  if (mappedStatus === "paid" && webhookCurrency && expectedCurrency && webhookCurrency !== expectedCurrency) {
     await orderRepository.save(order);
     return new Response("OK", { status: 200 });
   }
