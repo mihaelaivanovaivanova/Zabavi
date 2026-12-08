@@ -30,6 +30,26 @@ function makeOrder(overrides: Partial<OrderDraft> = {}): OrderDraft {
 }
 
 describe("BoxNowApiProvider", () => {
+  it("uses the parcel id as the shipment's tracking number, not BOX NOW's own referenceNumber", async () => {
+    // Regression test: same as smisul.bg's BoxNowShippingProvider, which
+    // stores parcels.0.id as trackingNumber — BOX NOW's top-level
+    // referenceNumber isn't accepted by GET /parcels?parcelId=... (tracking),
+    // the label endpoint, or the cancel endpoint, all of which need a parcel id.
+    vi.mocked(calculateTotals).mockResolvedValueOnce({
+      subtotalEur: 25.5,
+      shippingEur: 0,
+      codFeeEur: 0,
+      discountEur: 0,
+      discountCode: null,
+      totalEur: 25.5,
+      isPriceConfirmed: true,
+    });
+    const order = makeOrder({ totalEur: 25.5 });
+    const result = await new BoxNowApiProvider().createShipment(order);
+    expect(result.referenceNumber).toBe("P-1");
+    expect(result.notice).toContain("P-1");
+  });
+
   it("refuses to create a real shipment while the product price is still TBD", async () => {
     const provider = new BoxNowApiProvider();
     await expect(provider.createShipment(makeOrder())).rejects.toThrow(/истинска цена/i);

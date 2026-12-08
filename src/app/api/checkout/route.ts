@@ -128,6 +128,7 @@ export async function POST(request: Request) {
         ? { company: values.invoiceCompany, vatNumber: values.invoiceVatNumber }
         : undefined,
     giftMessage: values.giftMessage,
+    acceptedTermsAt: createdAt.toISOString(),
     items: [{ productSlug: product.slug, variantId: values.variantId, quantity: values.quantity }],
     paymentMethod: values.paymentMethod,
     status: "awaiting_payment",

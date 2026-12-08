@@ -10,6 +10,11 @@ const ICARD_PUBLIC_KEY_PEM = publicKey.export({ type: "spki", format: "pem" }).t
 function makeOrder(overrides: Partial<OrderDraft> = {}): OrderDraft {
   return {
     id: "order-1",
+    // The webhook matches on this, not `id` — see OrderDraft.paymentAttemptId's
+    // own doc comment for why (a fresh id per payment attempt, not the
+    // order's stable identity). The fixture below just reuses "order-1" as
+    // both for simplicity, since these tests only exercise one attempt.
+    paymentAttemptId: "order-1",
     customer: { fullName: "Иван Иванов", phone: "0888123456", email: "ivan@example.bg" },
     shippingDetails: { method: "courier", address: "ул. Примерна 1", city: "София", postalCode: "1000" },
     items: [{ productSlug: "akvarelen-nabor", variantId: "standard", quantity: 1 }],
@@ -32,10 +37,13 @@ function buildWebhookBody(fields: Record<string, unknown>) {
 function setUpMocks({ order, callbackIps = [] }: { order?: OrderDraft; callbackIps?: string[] }) {
   const savedOrders: OrderDraft[] = [];
   const findById = vi.fn().mockResolvedValue(order);
+  const findByPaymentAttemptId = vi.fn().mockResolvedValue(order);
   const save = vi.fn().mockImplementation(async (o: OrderDraft) => {
     savedOrders.push(o);
   });
-  vi.doMock("@/infrastructure/repositories/orderRepository", () => ({ orderRepository: { findById, save } }));
+  vi.doMock("@/infrastructure/repositories/orderRepository", () => ({
+    orderRepository: { findById, findByPaymentAttemptId, save },
+  }));
 
   const transitionOrderStatus = vi.fn().mockImplementation(async (o: OrderDraft, to: OrderStatus) => {
     o.status = to;
@@ -47,6 +55,7 @@ function setUpMocks({ order, callbackIps = [] }: { order?: OrderDraft; callbackI
   vi.doMock("@/infrastructure/payments/icard/icardApiClient", () => ({
     getICardPublicKey: vi.fn().mockResolvedValue(ICARD_PUBLIC_KEY_PEM),
     getICardCallbackIps: vi.fn().mockResolvedValue(callbackIps),
+    getICardCurrencyNumeric: vi.fn().mockResolvedValue("978"),
   }));
   vi.doMock("@/infrastructure/settings/icardSettingsService", () => ({
     getActiveICardEnvironment: vi.fn().mockResolvedValue("sandbox"),
@@ -176,5 +185,53 @@ describe("POST /api/webhooks/icard", () => {
     expect(response.status).toBe(200);
     expect(transitionOrderStatus).not.toHaveBeenCalled();
     expect(order.paymentStatus).toBe("pending");
+  });
+
+  it("ignores a mismatched-currency callback instead of trusting it as paid", async () => {
+    // Regression test: same tampering guard as the amount check above, for
+    // currency — ported from smisul.bg's PaymentService::handleWebhook(),
+    // which checks both independently.
+    const order = makeOrder({ totalEur: 25.5 });
+    const { transitionOrderStatus } = setUpMocks({ order });
+    const { POST } = await import("@/app/api/webhooks/icard/route");
+
+    const body = buildWebhookBody({
+      Payment: { OrderId: "order-1", Status: "success", Sum: { Amount: "25.50", Currency: "840" } },
+      Operation: { Type: "authorization", Status: "success" },
+    });
+    const response = await POST(new Request("https://zabavi.bg/api/webhooks/icard", { method: "POST", body }));
+
+    expect(response.status).toBe(200);
+    expect(transitionOrderStatus).not.toHaveBeenCalled();
+    expect(order.paymentStatus).toBe("pending");
+  });
+
+  it("redacts card data out of the stored webhook payload", async () => {
+    // Regression test: iCard's real webhook payload includes a CardData
+    // object (Pan/CVV/expiry) — stored unredacted, this would put live card
+    // data at rest in the database. Ported from smisul.bg's
+    // PaymentService::redactSensitivePaymentData().
+    const order = makeOrder();
+    setUpMocks({ order });
+    const createLog = vi.fn();
+    vi.doMock("@/infrastructure/payments/paymentWebhookLogRepository", () => ({
+      paymentWebhookLogRepository: {
+        findByIdempotencyKey: vi.fn().mockResolvedValue(undefined),
+        create: createLog,
+      },
+    }));
+    const { POST } = await import("@/app/api/webhooks/icard/route");
+
+    const body = buildWebhookBody({
+      Payment: { OrderId: "order-1", Status: "success", Sum: { Amount: "25.50", Currency: "978" } },
+      Operation: { Type: "authorization", Status: "success" },
+      CardData: { Pan: "4111111111111234", CVV: "123" },
+    });
+    await POST(new Request("https://zabavi.bg/api/webhooks/icard", { method: "POST", body }));
+
+    const storedPayload = createLog.mock.calls[0][0].payload as { CardData: { Pan: string; CVV: string } };
+    expect(storedPayload.CardData.Pan).toBe("************1234");
+    expect(storedPayload.CardData.CVV).toBe("[REDACTED]");
+    expect(order.paymentTransactions?.[0].rawPayload).toMatchObject({ CardData: { CVV: "[REDACTED]" } });
   });
 });

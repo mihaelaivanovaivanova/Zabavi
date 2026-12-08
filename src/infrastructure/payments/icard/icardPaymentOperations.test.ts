@@ -76,6 +76,19 @@ describe("reverseICardPayment", () => {
     const { reverseICardPayment } = await import("@/infrastructure/payments/icard/icardPaymentOperations");
     await expect(reverseICardPayment(makeOrder({ status: "shipped" }))).rejects.toThrow(/преди обработка/);
   });
+
+  it("passes the human-readable order number, not the internal id, as the base for the fresh OrderID", async () => {
+    // icardApiClient.ts's reverseIcardPayment/refundIcardPayment derive a
+    // fresh per-operation OrderID from whatever base id they're given (see
+    // its own operationOrderId()) — same as smisul.bg, which bases it on
+    // order_number rather than the gateway's own transaction_reference.
+    const { reverseIcardPayment } = setUpMocks();
+    const { reverseICardPayment } = await import("@/infrastructure/payments/icard/icardPaymentOperations");
+
+    await reverseICardPayment(makeOrder({ orderNumber: "ZB-2026-001" }));
+
+    expect(reverseIcardPayment).toHaveBeenCalledWith("ZB-2026-001", "trn-1", undefined);
+  });
 });
 
 describe("refundICardPayment", () => {

@@ -69,7 +69,7 @@ export interface OrderDraft {
   customer: OrderCustomer;
   /** Captured server-side from the request at checkout time; iCard's IPGPurchase requires it. Never client-submitted. */
   customerIp?: string;
-  /** Billing address, distinct from `shippingDetails` — required by iCard regardless of delivery method. */
+  /** Billing address, distinct from `shippingDetails` — only collected when an invoice was requested; iCard falls back to deriving its billing fields from `shippingDetails` when this is unset (see icardApiProvider.ts). */
   billingAddress?: { address: string; city: string; postalCode: string };
   shippingDetails: ShippingDetails;
   /** Customer requested an invoice at checkout — shown in the admin dashboard; `sendOrderInvoiceEmail` still fires on every `delivered` order regardless, same as before this flag existed. */
@@ -77,6 +77,8 @@ export interface OrderDraft {
   /** Only set when `wantsInvoice` — the company name + VAT number to put on the invoice. */
   invoiceDetails?: { company: string; vatNumber: string };
   giftMessage?: string;
+  /** When the customer accepted the Terms/Privacy/Returns checkbox at checkout — a legal audit record (ЗЗП чл. 128, ал. 4 requires proof of this), same reason smisul.bg keeps its own `order_legal_acceptances` table. Set on every order placed through the checkout form (see validation.ts's `acceptedTerms` check); optional only so existing test fixtures/older orders don't need one. */
+  acceptedTermsAt?: string;
   items: CartLineItem[];
   paymentMethod: PaymentMethodId;
   status: OrderStatus;
@@ -96,6 +98,8 @@ export interface OrderDraft {
   shipmentEvents?: ShipmentTrackingEvent[];
   /** Append-only audit trail of every status change — see `orderStatusService.ts`. */
   statusHistory: OrderStatusHistoryEntry[];
+  /** The OrderID actually sent to iCard for the *current* payment attempt — regenerated fresh on every `createPayment()` call (first attempt and every "Опитай отново" retry alike), never `id` itself. iCard rejects a resubmitted (MID, OrderID) pair with "9019 Duplicated transaction", and the webhook matches an incoming callback back to this order by this field (see `icardApiProvider.ts`'s `generatePaymentAttemptId` and the webhook route's `findByPaymentAttemptId`), same reason smisul.bg's `Payment.transaction_reference` is its own column distinct from `Order.id`. Only set for `card_icard` orders. */
+  paymentAttemptId?: string;
   /** Which iCard profile a card payment was created under — a later webhook always verifies against this same environment's key, even if the admin panel's active environment changes in between. Only set for `card_icard` orders. */
   paymentGatewayEnvironment?: ICardEnvironment;
   /** iCard's own transaction reference for this payment, learned from a verified webhook (`Operation.Provider.Trn`) — required before a reversal/refund can be submitted. */

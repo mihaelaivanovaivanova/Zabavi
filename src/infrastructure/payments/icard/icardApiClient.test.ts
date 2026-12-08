@@ -115,3 +115,61 @@ describe("createModalSession", () => {
     await expect(createModalSession(baseInput, "sandbox")).rejects.toThrow(/not configured/);
   });
 });
+
+describe("reverseIcardPayment / refundIcardPayment", () => {
+  function captureOrderId(fetchMock: ReturnType<typeof vi.fn>): string {
+    const body = fetchMock.mock.calls[0][1].body as string;
+    return new URLSearchParams(body).get("OrderID") ?? "";
+  }
+
+  it("sends a fresh OrderID, not the one already used for the original purchase", async () => {
+    // Regression test: iCard rejects any resubmission of an already-seen
+    // (MID, OrderID) pair with "9019 Duplicated transaction" — this order id
+    // was already submitted once as the OrderID for the original
+    // IPGPaymentToken call (see icardApiProvider.ts), so reusing it here
+    // would always be rejected. Matches smisul.bg's own
+    // ICardPaymentGateway::operationOrderId().
+    stubRequiredEnv();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(buildSignedResponseJson({ Status: "0", StatusMsg: "Success" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { reverseIcardPayment } = await import("@/infrastructure/payments/icard/icardApiClient");
+    await reverseIcardPayment("ZB-1", "trn-1", "sandbox");
+
+    const sentOrderId = captureOrderId(fetchMock);
+    expect(sentOrderId).not.toBe("ZB-1");
+    expect(sentOrderId).toMatch(/^ZB-1-REV-/);
+    expect(sentOrderId.length).toBeLessThanOrEqual(50);
+  });
+
+  it("sends a different OrderID on every call, so a retried reversal never collides with the first attempt", async () => {
+    stubRequiredEnv();
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => new Response(buildSignedResponseJson({ Status: "0", StatusMsg: "Success" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { reverseIcardPayment } = await import("@/infrastructure/payments/icard/icardApiClient");
+    await reverseIcardPayment("ZB-1", "trn-1", "sandbox");
+    await reverseIcardPayment("ZB-1", "trn-1", "sandbox");
+
+    const firstOrderId = new URLSearchParams(fetchMock.mock.calls[0][1].body as string).get("OrderID");
+    const secondOrderId = new URLSearchParams(fetchMock.mock.calls[1][1].body as string).get("OrderID");
+    expect(firstOrderId).not.toBe(secondOrderId);
+  });
+
+  it("uses the RFD suffix (not REV) for a refund's OrderID", async () => {
+    stubRequiredEnv();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(buildSignedResponseJson({ Status: "0", StatusMsg: "Success" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { refundIcardPayment } = await import("@/infrastructure/payments/icard/icardApiClient");
+    await refundIcardPayment("ZB-1", "trn-1", 10, "ivan@example.bg", "sandbox");
+
+    expect(captureOrderId(fetchMock)).toMatch(/^ZB-1-RFD-/);
+  });
+});

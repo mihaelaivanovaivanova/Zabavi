@@ -88,6 +88,71 @@ describe("createBoxNowDeliveryRequest", () => {
     expect(deliveryBody.items[0].compartmentSize).toBe(2);
   });
 
+  it("sends the customer's phone number in full international format, not the local '0...' shape it's stored in", async () => {
+    // Regression test: BOX NOW's own error code P405 ("Invalid phone
+    // number. Make sure you are sending the phone number in full
+    // international format, e.g. +359 xx xxx xxxx.") is exactly what a real
+    // order hit here — order.customer.phone is kept in the "0888…" shape
+    // everywhere else (see validation.ts), so it needs converting before
+    // being sent out, same as icardApiClient.ts's own MobileNumber field.
+    stubRequiredEnv();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockAuthResponse())
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ referenceNumber: "REF-1", parcels: [{ id: "PARCEL-1" }] }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createBoxNowDeliveryRequest } = await import("@/infrastructure/shipping/boxNowApiClient");
+    await createBoxNowDeliveryRequest({
+      orderNumber: "order-1",
+      invoiceValueEur: 25.5,
+      paymentMode: "prepaid",
+      amountToBeCollectedEur: 0,
+      destinationLockerId: "LOCKER-42",
+      customerName: "Иван Иванов",
+      customerPhone: "0888123456",
+    });
+
+    const deliveryBody = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(deliveryBody.destination.contactNumber).toBe("+359888123456");
+    expect(deliveryBody.origin.contactNumber).toBe("+359888000000");
+  });
+
+  it("recovers from a P410 order-number conflict by looking up the parcel BOX NOW already created, instead of failing the retry forever", async () => {
+    // Regression test: a real order hit this after the P405 phone-format fix
+    // — BOX NOW's own account already held a delivery request for this
+    // orderNumber (order.id is stable, so every retry sends the same one),
+    // most likely from an earlier attempt whose success response we never
+    // saw. "Choose another order ID" (BOX NOW's own suggested fix) isn't an
+    // option without splitting tracking across two ids, so recovery instead
+    // looks up what already exists via GET /parcels?orderNumber=...
+    stubRequiredEnv();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockAuthResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "P410", status: 400 }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ id: "PARCEL-99" }] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { createBoxNowDeliveryRequest } = await import("@/infrastructure/shipping/boxNowApiClient");
+    const result = await createBoxNowDeliveryRequest({
+      orderNumber: "order-1",
+      invoiceValueEur: 25.5,
+      paymentMode: "cod",
+      amountToBeCollectedEur: 25.5,
+      destinationLockerId: "LOCKER-42",
+      customerName: "Иван Иванов",
+      customerPhone: "0888123456",
+    });
+
+    expect(result).toEqual({ referenceNumber: "PARCEL-99", parcelIds: ["PARCEL-99"] });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const [lookupUrl] = fetchMock.mock.calls[2];
+    expect(lookupUrl).toBe("https://partner-api.boxnow.bg/api/v1/parcels?orderNumber=order-1");
+  });
+
   it("throws ShippingProviderError when the API call fails", async () => {
     stubRequiredEnv();
     const fetchMock = vi.fn().mockResolvedValue(new Response("auth failed", { status: 401 }));

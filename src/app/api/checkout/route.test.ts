@@ -42,6 +42,7 @@ function baseBody(overrides: Record<string, unknown> = {}) {
     deliveryMethod: "courier",
     paymentMethod: "card_icard",
     quantity: 1,
+    acceptedTerms: true,
     ...overrides,
   };
 }

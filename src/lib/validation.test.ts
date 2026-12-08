@@ -14,12 +14,18 @@ const validInput = {
   paymentMethod: "cash_on_delivery" as const,
   giftMessage: "",
   quantity: 1,
+  acceptedTerms: true,
 };
 
 describe("checkoutSchema", () => {
   it("accepts a valid Bulgarian checkout payload", () => {
     const result = checkoutSchema.safeParse(validInput);
     expect(result.success).toBe(true);
+  });
+
+  it("rejects an order placed without accepting the terms/privacy/returns checkbox", () => {
+    const result = checkoutSchema.safeParse({ ...validInput, acceptedTerms: false });
+    expect(result.success).toBe(false);
   });
 
   it("rejects a missing email even for cash on delivery (it's the only order confirmation a COD customer gets)", () => {

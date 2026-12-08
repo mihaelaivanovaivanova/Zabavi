@@ -59,6 +59,18 @@ export class PostgresOrderRepository implements OrderRepository {
     return row ? rowToOrder(row.payload) : undefined;
   }
 
+  /** `paymentAttemptId` lives only inside the JSONB payload (see SCHEMA_SQL's own docblock) — no dedicated column/index, acceptable at this store's order volume. */
+  async findByPaymentAttemptId(attemptId: string): Promise<OrderDraft | undefined> {
+    const pool = getPool();
+    await ensureSchema(pool);
+    const result = await pool.query<{ payload: unknown }>(
+      "SELECT payload FROM orders WHERE payload->>'paymentAttemptId' = $1 LIMIT 1",
+      [attemptId],
+    );
+    const row = result.rows[0];
+    return row ? rowToOrder(row.payload) : undefined;
+  }
+
   async findAll(): Promise<OrderDraft[]> {
     const pool = getPool();
     await ensureSchema(pool);

@@ -254,9 +254,9 @@ export const paymentMethods: PaymentMethodOption[] = [
  * both once ready.
  */
 export const checkoutFeatureFlags = {
-  cardPaymentEnabled: false,
+  cardPaymentEnabled: true,
   codFeeEnabled: false,
-  boxNowEnabled: false,
+  boxNowEnabled: true,
 };
 
 /**

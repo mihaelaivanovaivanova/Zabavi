@@ -54,10 +54,23 @@ describe("DeliveryAndPaymentStep", () => {
     expect(headings.indexOf("Начин на плащане")).toBeLessThan(headings.indexOf("Начин на доставка"));
   });
 
-  it("hides BOX NOW from the delivery method list while checkoutFeatureFlags.boxNowEnabled is off", () => {
+  it("shows BOX NOW in the delivery method list while checkoutFeatureFlags.boxNowEnabled is on", () => {
     render(<Harness />);
 
-    expect(screen.queryByRole("radio", { name: /BOX NOW/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /BOX NOW/ })).toBeInTheDocument();
+  });
+
+  it("disables BOX NOW while cash on delivery is the selected payment method", () => {
+    render(<Harness />);
+
+    expect(screen.getByRole("radio", { name: /BOX NOW/ })).toBeDisabled();
+    expect(screen.getByText("Не е наличен при наложен платеж.")).toBeInTheDocument();
+  });
+
+  it("enables BOX NOW once card payment is the selected payment method", () => {
+    render(<Harness initial={{ paymentMethod: "card_icard" }} />);
+
+    expect(screen.getByRole("radio", { name: /BOX NOW/ })).not.toBeDisabled();
   });
 
   it("does not disable the cash-on-delivery payment option regardless of the current delivery method", () => {
@@ -92,15 +105,18 @@ describe("DeliveryAndPaymentStep", () => {
   });
 
   it("does not show a billing address section just because card payment is selected, without the invoice checkbox", () => {
+    // Same as smisul.bg's checkout: card_icard doesn't need a dedicated
+    // billing address of its own — iCard derives its billing fields from
+    // shippingDetails instead (see icardApiProvider.ts's resolveBillingAddress).
     render(<Harness initial={{ deliveryMethod: "speedy_office", paymentMethod: "card_icard" }} />);
 
     expect(screen.queryByRole("heading", { name: "Адрес за фактуриране" })).not.toBeInTheDocument();
   });
 
-  it("hides the card payment option, leaving only cash on delivery, while checkoutFeatureFlags.cardPaymentEnabled is off", () => {
+  it("shows both the card and cash-on-delivery payment options while checkoutFeatureFlags.cardPaymentEnabled is on", () => {
     render(<Harness />);
 
-    expect(screen.queryByRole("radio", { name: /Карта/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Карта/ })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Наложен платеж/ })).toBeInTheDocument();
   });
 });

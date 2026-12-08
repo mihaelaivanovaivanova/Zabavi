@@ -3,6 +3,7 @@ import { PaymentProviderError } from "@/domain/payment/types";
 import { orderRepository } from "@/infrastructure/repositories/orderRepository";
 import { transitionOrderStatus } from "@/domain/order/orderStatusService";
 import { refundIcardPayment, reverseIcardPayment } from "@/infrastructure/payments/icard/icardApiClient";
+import { redactIcardPayload } from "@/infrastructure/payments/icard/redactIcardPayload";
 
 /**
  * Admin-triggered reversal/refund, ported from smisul.bg's
@@ -35,7 +36,11 @@ export async function reverseICardPayment(order: OrderDraft): Promise<OrderDraft
     throw new PaymentOperationError("Транзакционната референция на iCard още не е пристигнала с потвърден webhook.");
   }
 
-  const response = await reverseIcardPayment(order.id, order.gatewayTransactionReference, order.paymentGatewayEnvironment);
+  const response = await reverseIcardPayment(
+    order.orderNumber ?? order.id,
+    order.gatewayTransactionReference,
+    order.paymentGatewayEnvironment,
+  );
 
   // Zabavi's PaymentStatus has no distinct "voided" value (Smisul's does) —
   // a reversal means the charge never truly settles, so "failed" is the
@@ -43,7 +48,12 @@ export async function reverseICardPayment(order: OrderDraft): Promise<OrderDraft
   // guard correctly blocking any further webhook from reviving it.
   order.paymentStatus = "failed";
   order.reversedAt = new Date().toISOString();
-  const entry: PaymentTransactionEntry = { type: "reversal", status: "failed", rawPayload: response, occurredAt: order.reversedAt };
+  const entry: PaymentTransactionEntry = {
+    type: "reversal",
+    status: "failed",
+    rawPayload: redactIcardPayload(response),
+    occurredAt: order.reversedAt,
+  };
   order.paymentTransactions = [...(order.paymentTransactions ?? []), entry];
 
   if (order.status === "awaiting_payment" || order.status === "paid") {
@@ -77,7 +87,7 @@ export async function refundICardPayment(order: OrderDraft, amountEur: number): 
   }
 
   const response = await refundIcardPayment(
-    order.id,
+    order.orderNumber ?? order.id,
     order.gatewayTransactionReference,
     amountEur,
     order.customer.email,
@@ -92,7 +102,7 @@ export async function refundICardPayment(order: OrderDraft, amountEur: number): 
   const entry: PaymentTransactionEntry = {
     type: "refund",
     status: order.paymentStatus,
-    rawPayload: { ...((response as object) ?? {}), requestedAmount: amountEur },
+    rawPayload: { ...(redactIcardPayload(response) as object), requestedAmount: amountEur },
     occurredAt: order.refundedAt,
   };
   order.paymentTransactions = [...(order.paymentTransactions ?? []), entry];
