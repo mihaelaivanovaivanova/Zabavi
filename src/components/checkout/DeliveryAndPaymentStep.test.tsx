@@ -19,7 +19,13 @@ const DEFAULT_VALUES = {
   wantsInvoice: false,
 } as CheckoutFormValues;
 
-function Harness({ initial = DEFAULT_VALUES }: { initial?: Partial<CheckoutFormValues> }) {
+function Harness({
+  initial = DEFAULT_VALUES,
+  cardPaymentEnabled = true,
+}: {
+  initial?: Partial<CheckoutFormValues>;
+  cardPaymentEnabled?: boolean;
+}) {
   const { register, formState, watch, setValue } = useForm<CheckoutFormValues>({
     defaultValues: { ...DEFAULT_VALUES, ...initial },
   });
@@ -31,6 +37,7 @@ function Harness({ initial = DEFAULT_VALUES }: { initial?: Partial<CheckoutFormV
       setValue={setValue}
       codFeeEur={0.5}
       shippingPrices={{ box_now: 0, courier: 0, speedy_office: 0, speedy_locker: 0 }}
+      cardPaymentEnabled={cardPaymentEnabled}
     />
   );
 }
@@ -113,10 +120,17 @@ describe("DeliveryAndPaymentStep", () => {
     expect(screen.queryByRole("heading", { name: "Адрес за фактуриране" })).not.toBeInTheDocument();
   });
 
-  it("shows both the card and cash-on-delivery payment options while checkoutFeatureFlags.cardPaymentEnabled is on", () => {
+  it("shows both the card and cash-on-delivery payment options while cardPaymentEnabled is on", () => {
     render(<Harness />);
 
     expect(screen.getByRole("radio", { name: /Карта/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Наложен платеж/ })).toBeInTheDocument();
+  });
+
+  it("hides the card payment option while cardPaymentEnabled is off", () => {
+    render(<Harness cardPaymentEnabled={false} />);
+
+    expect(screen.queryByRole("radio", { name: /Карта/ })).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Наложен платеж/ })).toBeInTheDocument();
   });
 });

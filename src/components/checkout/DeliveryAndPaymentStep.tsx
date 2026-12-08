@@ -16,6 +16,7 @@ export function DeliveryAndPaymentStep({
   setValue,
   codFeeEur,
   shippingPrices,
+  cardPaymentEnabled,
 }: {
   register: UseFormRegister<CheckoutFormValues>;
   errors: FieldErrors<CheckoutFormValues>;
@@ -23,6 +24,7 @@ export function DeliveryAndPaymentStep({
   setValue: UseFormSetValue<CheckoutFormValues>;
   codFeeEur: number;
   shippingPrices: ShippingPrices | null;
+  cardPaymentEnabled: boolean;
 }) {
   const deliveryMethod = watch("deliveryMethod");
   const paymentMethod = watch("paymentMethod");
@@ -50,7 +52,9 @@ export function DeliveryAndPaymentStep({
 
   // Card payment is hidden for now (see checkoutFeatureFlags) — only cash on
   // delivery is offered, without removing the iCard payment method itself.
-  const visiblePaymentMethods = checkoutFeatureFlags.cardPaymentEnabled
+  // `cardPaymentEnabled` also turns true for a logged-in admin previewing it
+  // live, even while the flag itself stays off for everyone else.
+  const visiblePaymentMethods = cardPaymentEnabled
     ? paymentMethods
     : paymentMethods.filter((method) => method.id !== "card_icard");
 

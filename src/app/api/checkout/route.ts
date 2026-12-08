@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { checkoutSchema } from "@/lib/validation";
-import { getClientIp } from "@/lib/http";
+import { getClientIp, getCookie } from "@/lib/http";
 import { generateOrderNumber } from "@/lib/orderNumber";
 import { calculateTotals } from "@/domain/cart/calculateTotals";
 import { redeemDiscountCode } from "@/infrastructure/discountCodes/discountCodeService";
@@ -9,6 +9,7 @@ import { transitionOrderStatus } from "@/domain/order/orderStatusService";
 import { getPaymentProvider } from "@/infrastructure/payments/getPaymentProvider";
 import { orderRepository } from "@/infrastructure/repositories/orderRepository";
 import { checkoutFeatureFlags, product } from "@/config/site";
+import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/adminSession";
 import type { OrderDraft } from "@/domain/order/types";
 import { PaymentProviderError } from "@/domain/payment/types";
 import { InvalidOrderStatusTransitionError } from "@/domain/order/orderStatusService";
@@ -42,6 +43,22 @@ export async function POST(request: Request) {
   }
 
   const values = parsed.data;
+
+  // Card payment is hidden from real visitors while iCard is still being
+  // verified live (see checkoutFeatureFlags) — the UI already hides the
+  // option, but that alone doesn't stop a direct POST here, so the real
+  // gate is this check. A logged-in admin can still use it, since iCard
+  // needs a publicly reachable callback URL and can't be tested from
+  // localhost.
+  if (values.paymentMethod === "card_icard" && !checkoutFeatureFlags.cardPaymentEnabled) {
+    const isAdmin = await verifyAdminSessionToken(getCookie(request, ADMIN_SESSION_COOKIE));
+    if (!isAdmin) {
+      return NextResponse.json(
+        { success: false, error: "Плащането с карта не е налично в момента." },
+        { status: 403 },
+      );
+    }
+  }
 
   const totals = await calculateTotals(
     [{ productSlug: product.slug, variantId: values.variantId, quantity: values.quantity }],

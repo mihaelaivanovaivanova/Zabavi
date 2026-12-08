@@ -148,7 +148,7 @@ describe("CheckoutForm — wizard", () => {
 
     render(
       <CartProvider>
-        <CheckoutForm />
+        <CheckoutForm cardPaymentPreviewEnabled />
       </CartProvider>,
     );
 
@@ -194,7 +194,7 @@ describe("CheckoutForm — wizard", () => {
 
     render(
       <CartProvider>
-        <CheckoutForm />
+        <CheckoutForm cardPaymentPreviewEnabled />
       </CartProvider>,
     );
 
@@ -244,7 +244,7 @@ describe("CheckoutForm — wizard", () => {
 
     render(
       <CartProvider>
-        <CheckoutForm />
+        <CheckoutForm cardPaymentPreviewEnabled />
       </CartProvider>,
     );
 
@@ -331,7 +331,7 @@ describe("CheckoutForm — wizard", () => {
 
     render(
       <CartProvider>
-        <CheckoutForm />
+        <CheckoutForm cardPaymentPreviewEnabled />
       </CartProvider>,
     );
 
@@ -371,7 +371,7 @@ describe("CheckoutForm — wizard", () => {
     mockFetchForCheckout({ success: true });
     render(
       <CartProvider>
-        <CheckoutForm />
+        <CheckoutForm cardPaymentPreviewEnabled />
       </CartProvider>,
     );
 
@@ -387,6 +387,30 @@ describe("CheckoutForm — wizard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     fireEvent.click(screen.getByRole("radio", { name: /Наложен платеж/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Напред" }));
+    await waitFor(() => expect(screen.getByText("Преглед на поръчката")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Завърши поръчката" })).toBeInTheDocument();
+  });
+
+  it("hides card payment and defaults to cash on delivery without cardPaymentPreviewEnabled", async () => {
+    // Real visitors get neither the prop nor checkoutFeatureFlags.cardPaymentEnabled
+    // while iCard is still being verified live — only a logged-in admin
+    // previewing it (see checkout/page.tsx) gets the prop set to true.
+    mockFetchForCheckout({ success: true });
+    render(
+      <CartProvider>
+        <CheckoutForm />
+      </CartProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Магията на Коледа")).toBeInTheDocument());
+    fillStep1();
+    fireEvent.click(screen.getByRole("button", { name: "Напред" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Начин на доставка" })).toBeInTheDocument());
+
+    expect(screen.queryByRole("radio", { name: /Карта/ })).not.toBeInTheDocument();
+    await fillCourierAddress();
+
     fireEvent.click(screen.getByRole("button", { name: "Напред" }));
     await waitFor(() => expect(screen.getByText("Преглед на поръчката")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Завърши поръчката" })).toBeInTheDocument();

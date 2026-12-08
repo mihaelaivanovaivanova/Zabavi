@@ -40,7 +40,10 @@ function baseBody(overrides: Record<string, unknown> = {}) {
     city: "София",
     postalCode: "1000",
     deliveryMethod: "courier",
-    paymentMethod: "card_icard",
+    // Not card_icard: these tests are about discount-code handling, not
+    // payment method, and card payment is gated off for real visitors while
+    // iCard is verified live (see cardPaymentGate.test.ts for that gate).
+    paymentMethod: "cash_on_delivery",
     quantity: 1,
     acceptedTerms: true,
     ...overrides,

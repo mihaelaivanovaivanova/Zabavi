@@ -248,13 +248,18 @@ export const paymentMethods: PaymentMethodOption[] = [
 
 /**
  * Temporary checkout toggles for the current test phase: card payment is
- * hidden (only cash on delivery is offered) and its surcharge stops being
- * charged while hidden. Neither the iCard integration nor the admin's
- * configurable COD fee is removed — flip these back to `true` to restore
- * both once ready.
+ * hidden from real visitors (only cash on delivery is offered) and its
+ * surcharge stops being charged while hidden. Neither the iCard integration
+ * nor the admin's configurable COD fee is removed — flip these back to
+ * `true` to restore both once ready. A logged-in admin can still preview and
+ * test card payment live while this is off (see CheckoutFormWithAdminPreview
+ * in checkout/page.tsx and the matching gate in api/checkout/route.ts) —
+ * iCard needs a publicly reachable callback URL and can't be tested from
+ * localhost, so this is how it gets verified live without exposing it to
+ * real customers first.
  */
 export const checkoutFeatureFlags = {
-  cardPaymentEnabled: true,
+  cardPaymentEnabled: false,
   codFeeEnabled: false,
   boxNowEnabled: true,
 };

@@ -50,7 +50,11 @@ const STEP_2_FIELDS = [
   "paymentMethod",
 ] as const;
 
-export function CheckoutForm() {
+export function CheckoutForm({ cardPaymentPreviewEnabled = false }: { cardPaymentPreviewEnabled?: boolean }) {
+  // Real visitors only ever see checkoutFeatureFlags.cardPaymentEnabled (off
+  // while iCard is still being verified live); an admin session additionally
+  // unlocks it just for that browser, to test without exposing it publicly.
+  const cardPaymentEnabled = checkoutFeatureFlags.cardPaymentEnabled || cardPaymentPreviewEnabled;
   const [step, setStep] = useState<WizardStep>(1);
   const [submitState, setSubmitState] = useState<SubmitState>({ status: "idle" });
   const [paymentOutcome, setPaymentOutcome] = useState<"error" | "cancelled" | null>(null);
@@ -87,15 +91,14 @@ export function CheckoutForm() {
       // in DeliveryAndPaymentStep) and is hidden outright for now anyway (see
       // checkoutFeatureFlags), so it's only a valid default alongside card
       // payment.
-      deliveryMethod:
-        checkoutFeatureFlags.cardPaymentEnabled && checkoutFeatureFlags.boxNowEnabled ? "box_now" : "courier",
+      deliveryMethod: cardPaymentEnabled && checkoutFeatureFlags.boxNowEnabled ? "box_now" : "courier",
       boxNowLockerId: "",
       boxNowLockerAddressLine1: "",
       boxNowLockerPostalCode: "",
       speedyOfficeId: "",
       speedyOfficeLabel: "",
       speedyOfficeCity: "",
-      paymentMethod: checkoutFeatureFlags.cardPaymentEnabled ? "card_icard" : "cash_on_delivery",
+      paymentMethod: cardPaymentEnabled ? "card_icard" : "cash_on_delivery",
       wantsInvoice: false,
       invoiceCompany: "",
       invoiceVatNumber: "",
@@ -377,6 +380,7 @@ export function CheckoutForm() {
             setValue={setValue}
             codFeeEur={pricing.codFeeEur}
             shippingPrices={pricing.shippingPrices}
+            cardPaymentEnabled={cardPaymentEnabled}
           />
         ) : null}
 

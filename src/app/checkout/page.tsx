@@ -1,14 +1,30 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { TopAnnouncementBar } from "@/components/landing/TopAnnouncementBar";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { Container } from "@/components/ui/Container";
+import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/adminSession";
 
 export const metadata: Metadata = {
   title: "Поръчка (демо)",
 };
+
+/**
+ * Card payment stays hidden from real visitors (see checkoutFeatureFlags),
+ * but a logged-in admin can still preview/test it live, since it needs a
+ * publicly reachable callback URL and can't be exercised from localhost.
+ * Reading cookies() opts this out of the static shell, so it's split out
+ * into its own component and rendered behind <Suspense> below, rather than
+ * at the top of the page — the rest of the page still prerenders instantly.
+ */
+export async function CheckoutFormWithAdminPreview() {
+  const cookieStore = await cookies();
+  const cardPaymentPreviewEnabled = await verifyAdminSessionToken(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
+  return <CheckoutForm cardPaymentPreviewEnabled={cardPaymentPreviewEnabled} />;
+}
 
 export default function CheckoutPage() {
   return (
@@ -21,7 +37,7 @@ export default function CheckoutPage() {
           <p className="mt-2 text-ink-700">Гостово плащане — не е необходим акаунт.</p>
           <div className="mt-10">
             <Suspense fallback={null}>
-              <CheckoutForm />
+              <CheckoutFormWithAdminPreview />
             </Suspense>
           </div>
         </Container>
