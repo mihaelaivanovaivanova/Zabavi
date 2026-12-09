@@ -8,7 +8,11 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(""),
 }));
 
-vi.mock("@/lib/metaPixel", () => ({ trackMetaPixelEvent: vi.fn(), trackMetaPixelEventOnce: vi.fn() }));
+vi.mock("@/lib/metaPixel", () => ({
+  trackMetaPixelEvent: vi.fn(() => true),
+  trackMetaPixelEventOnce: vi.fn(),
+  usePixelReady: () => true,
+}));
 
 const DEFAULT_PRICING = { shippingPrices: { box_now: 0, courier: 0, speedy_office: 0, speedy_locker: 0 }, codFeeEur: 0.5 };
 const DEFAULT_LOCKERS = [{ id: "LOCKER-1721", city: "София", addressLine1: "бул. Тест 1", postalCode: "1000", name: "Тест локер" }];

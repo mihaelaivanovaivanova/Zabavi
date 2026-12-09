@@ -17,7 +17,7 @@ import { checkoutFeatureFlags, product } from "@/config/site";
 import { resolveVariant } from "@/domain/kit/types";
 import { useCart } from "@/lib/CartContext";
 import { useKits } from "@/lib/useKits";
-import { trackMetaPixelEvent, trackMetaPixelEventOnce } from "@/lib/metaPixel";
+import { trackMetaPixelEvent, trackMetaPixelEventOnce, usePixelReady } from "@/lib/metaPixel";
 import { usePricing } from "@/lib/usePricing";
 import { useSettlements } from "@/lib/useSettlements";
 import { useBoxNowLockers } from "@/lib/useBoxNowLockers";
@@ -163,26 +163,36 @@ export function CheckoutForm({
     setCartApplied(true);
   }, [isCartHydrated, cartItem, setValue]);
 
-  // Fired once, as soon as BOTH the checkout page's own price data and the
-  // cart's localStorage-hydrated variant/quantity have settled — "beginning
-  // checkout" is a one-time thing per visit to this page, not something to
-  // re-fire as the wizard's own fields change. Waiting on both (not just
-  // kits loading) matters: either one can settle first depending on
+  // Fired once, as soon as the checkout page's own price data, the cart's
+  // localStorage-hydrated variant/quantity, AND the Pixel itself have all
+  // settled — "beginning checkout" is a one-time thing per visit to this
+  // page, not something to re-fire as the wizard's own fields change.
+  // Waiting on kits/cart matters: either one can settle first depending on
   // network timing, and firing before `cartApplied` would report the wrong
-  // variant/value.
+  // variant/value. Waiting on `pixelReady` too matters separately: landing
+  // directly on /checkout and granting marketing consent only after kits/
+  // cart have already resolved used to mean trackMetaPixelEvent() silently
+  // no-op'd (window.fbq didn't exist yet) while the ref below was already
+  // marked "fired" — losing the event for good, since nothing made this
+  // effect reconsider once the Pixel actually loaded. Listing `pixelReady`
+  // as a dependency makes the effect retry the moment that happens; the ref
+  // itself is only committed once trackMetaPixelEvent reports the event
+  // actually reached fbq, so a retry when the Pixel isn't ready yet can't
+  // falsely lock out the real attempt that follows it.
   const hasFiredInitiateCheckout = useRef(false);
+  const pixelReady = usePixelReady();
   useEffect(() => {
     if (areKitsLoading || !cartApplied || hasFiredInitiateCheckout.current) return;
-    hasFiredInitiateCheckout.current = true;
     const numItems = Number(quantity) || 1;
-    trackMetaPixelEvent("InitiateCheckout", {
+    const sent = trackMetaPixelEvent("InitiateCheckout", {
       content_ids: [variantId],
       value: activeKitPriceEur ? activeKitPriceEur * numItems : undefined,
       currency: "EUR",
       num_items: numItems,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally captures whatever quantity/price/variant are current the moment both have settled, not a dependency to re-run on
-  }, [areKitsLoading, cartApplied]);
+    if (sent) hasFiredInitiateCheckout.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally captures whatever quantity/price/variant are current the moment kits/cart/pixel have settled, not a dependency to re-run on
+  }, [areKitsLoading, cartApplied, pixelReady]);
 
   // Fired exactly once per order, however this component's state settles
   // into "success" (COD orders land here directly; iCard orders land here

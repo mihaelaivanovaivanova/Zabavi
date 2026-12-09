@@ -115,6 +115,55 @@ describe("trackMetaPixelEvent", () => {
 
     expect(window.fbq?.queue).toHaveLength(queueLengthBefore);
   });
+
+  it("reports false when the event didn't reach fbq (Pixel not loaded)", async () => {
+    const { trackMetaPixelEvent } = await import("@/lib/metaPixel");
+    expect(trackMetaPixelEvent("AddToCart")).toBe(false);
+  });
+
+  it("reports true when the event did reach fbq", async () => {
+    vi.stubEnv("NEXT_PUBLIC_META_PIXEL_ID", "1234567890");
+    const { loadMetaPixel, trackMetaPixelEvent } = await import("@/lib/metaPixel");
+    loadMetaPixel();
+    expect(trackMetaPixelEvent("AddToCart")).toBe(true);
+  });
+});
+
+describe("usePixelReady", () => {
+  it("starts ready when window.fbq already exists, and starts not-ready and flips once the readiness event fires", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const { usePixelReady, __dispatchPixelReadyForTests } = await import("@/lib/metaPixel");
+
+    const notReadyYet = renderHook(() => usePixelReady());
+    expect(notReadyYet.result.current).toBe(false);
+
+    window.fbq = ((..._args: unknown[]) => {}) as Window["fbq"];
+    __dispatchPixelReadyForTests();
+    await vi.waitFor(() => expect(notReadyYet.result.current).toBe(true));
+
+    const alreadyReady = renderHook(() => usePixelReady());
+    expect(alreadyReady.result.current).toBe(true);
+  });
+
+  it("still becomes ready if window.fbq appears in the gap between the initial render and the effect attaching its listener — even with no readiness event dispatched", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const { usePixelReady } = await import("@/lib/metaPixel");
+
+    const originalAddEventListener = window.addEventListener.bind(window);
+    vi.spyOn(window, "addEventListener").mockImplementation((type, listener, options) => {
+      if (type === "zabavi:meta-pixel-ready") {
+        // Simulate the Pixel loading in the gap between usePixelReady's
+        // initial render (which read window.fbq as undefined) and this very
+        // effect registering its listener — no event is ever dispatched.
+        window.fbq = ((..._args: unknown[]) => {}) as Window["fbq"];
+      }
+      return originalAddEventListener(type, listener, options);
+    });
+
+    const { result } = renderHook(() => usePixelReady());
+
+    expect(result.current).toBe(true);
+  });
 });
 
 describe("trackMetaPixelEventOnce", () => {
