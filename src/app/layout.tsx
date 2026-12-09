@@ -3,6 +3,7 @@ import { Montserrat } from "next/font/google";
 import { CartProvider } from "@/lib/CartContext";
 import { CookieConsentProvider } from "@/lib/CookieConsentContext";
 import { CookieConsent } from "@/components/legal/CookieConsent";
+import { GoogleAnalyticsLoader } from "@/components/legal/GoogleAnalyticsLoader";
 import { MetaPixelLoader } from "@/components/legal/MetaPixelLoader";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
             <CookieConsent />
             <MetaPixelLoader />
+          <GoogleAnalyticsLoader />
           </CookieConsentProvider>
         </CartProvider>
       </body>
