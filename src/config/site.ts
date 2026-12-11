@@ -39,7 +39,7 @@ export const siteConfig = {
 
 export const product: Product = {
   slug: "akvarelen-nabor",
-  name: "Акварелни комплекти „ЗАБАВЍ“",
+  name: "Акварелни комплекти и ВИДЕО уроци „ЗАБАВЍ“",
   tagline:
     "Свобода да пробваш, дори когато започваш с готови контури. Подари време за наслада и творчество, ние се грижим за останалото.",
   description:
@@ -147,7 +147,7 @@ export const product: Product = {
         "QR код с нагледно видео с инструкции и техники за имплементиране",
       ],
     },
-    { id: "calm-moments", label: "Извън очертанията" },
+    { id: "winter-silence", label: "Извън очертанията" },
   ],
   currency: "EUR",
   rating: 5,
@@ -266,11 +266,11 @@ export const checkoutFeatureFlags = {
 };
 
 /**
- * Temporary: only this kit's tab is shown on the landing page's variant
- * picker for now. The other variant stays fully configured (admin pricing,
- * checkout, cart) — add its id back here to show it again.
+ * Temporary: only kits listed here are shown on the landing page's variant
+ * picker. Add a variant's id once it's ready — its admin pricing, checkout
+ * and cart wiring stay in place regardless of what's listed here.
  */
-export const visibleVariantIds: readonly string[] = ["christmas-magic"];
+export const visibleVariantIds: readonly string[] = ["christmas-magic", "winter-silence"];
 
 export interface FaqItem {
   question: string;

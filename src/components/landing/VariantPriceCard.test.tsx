@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { VariantPriceCard } from "@/components/landing/VariantPriceCard";
 import type { ProductVariant } from "@/domain/product/types";
 
-const plainVariant: ProductVariant = { id: "calm-moments", label: "Извън очертанията" };
+const plainVariant: ProductVariant = { id: "winter-silence", label: "Извън очертанията" };
 
 const richVariant: ProductVariant = {
   id: "christmas-magic",

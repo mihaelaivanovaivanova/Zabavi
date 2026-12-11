@@ -383,6 +383,19 @@ export function KitEditForm({
 
   return (
     <form onSubmit={handleSubmit} className="mt-6 space-y-8">
+      {saveState.status === "error" ? (
+        // Sticky so an upload error is visible right away wherever the admin
+        // is working in this long form, instead of only at the bottom next
+        // to the Save button — that made failed uploads (e.g. an unsupported
+        // phone photo format) look like they silently did nothing.
+        <p
+          role="alert"
+          className="sticky top-2 z-20 rounded-lg border border-burgundy-200 bg-paper-50 px-4 py-2 text-sm text-burgundy-600 shadow-md"
+        >
+          {saveState.message}
+        </p>
+      ) : null}
+
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink-800">Име на комплекта</span>
         <input
@@ -805,11 +818,6 @@ export function KitEditForm({
         placeholder="напр. Достъп до видео инструкции"
       />
 
-      {saveState.status === "error" ? (
-        <p role="alert" className="text-sm text-burgundy-600">
-          {saveState.message}
-        </p>
-      ) : null}
       {saveState.status === "saved" ? <p className="text-sm text-sage-700">Запазено.</p> : null}
 
       <Button type="submit" disabled={saveState.status === "saving"}>

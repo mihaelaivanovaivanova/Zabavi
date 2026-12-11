@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe("CheckoutForm — cart integration", () => {
   it("prefills the variant and quantity from the cart instead of defaulting to the first variant and qty 1", async () => {
-    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "calm-moments", quantity: 3 }));
+    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "winter-silence", quantity: 3 }));
     mockFetchForCheckout({ success: true });
 
     render(
@@ -103,7 +103,7 @@ describe("CheckoutForm — cart integration", () => {
   });
 
   it("fires InitiateCheckout with the cart's variant, not the default one it briefly starts from", async () => {
-    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "calm-moments", quantity: 3 }));
+    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "winter-silence", quantity: 3 }));
     mockFetchForCheckout({ success: true });
 
     render(
@@ -115,7 +115,7 @@ describe("CheckoutForm — cart integration", () => {
     await waitFor(() =>
       expect(trackMetaPixelEvent).toHaveBeenCalledWith(
         "InitiateCheckout",
-        expect.objectContaining({ content_ids: ["calm-moments"], num_items: 3 }),
+        expect.objectContaining({ content_ids: ["winter-silence"], num_items: 3 }),
       ),
     );
     expect(trackMetaPixelEvent).not.toHaveBeenCalledWith(

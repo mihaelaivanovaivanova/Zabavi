@@ -43,9 +43,9 @@ describe("CartContext", () => {
     const { result } = renderHook(() => useCart(), { wrapper });
 
     act(() => result.current.addToCart("christmas-magic", 2));
-    act(() => result.current.addToCart("calm-moments", 1));
+    act(() => result.current.addToCart("winter-silence", 1));
 
-    expect(result.current.item).toEqual({ variantId: "calm-moments", quantity: 1 });
+    expect(result.current.item).toEqual({ variantId: "winter-silence", quantity: 1 });
   });
 
   it("addToCart accumulates the quantity when the same variant is added again", () => {
@@ -86,11 +86,11 @@ describe("CartContext", () => {
   });
 
   it("hydrates an existing cart from localStorage on mount", async () => {
-    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "calm-moments", quantity: 3 }));
+    window.localStorage.setItem("zabavi-cart", JSON.stringify({ variantId: "winter-silence", quantity: 3 }));
 
     const { result } = renderHook(() => useCart(), { wrapper });
 
-    await waitFor(() => expect(result.current.item).toEqual({ variantId: "calm-moments", quantity: 3 }));
+    await waitFor(() => expect(result.current.item).toEqual({ variantId: "winter-silence", quantity: 3 }));
   });
 
   it("ignores corrupt localStorage content and starts with an empty cart", async () => {

@@ -49,4 +49,34 @@ describe("KitEditForm — colored illustration upload", () => {
 
     expect(screen.queryByText("Оцветена версия (за слайдера „преди/след“)")).not.toBeInTheDocument();
   });
+
+  it("surfaces a failed upload as a single alert at the top of the form, not only after scrolling to the Save button", async () => {
+    const kit = {
+      ...defaultKitDetails(variant.id),
+      illustrationImages: product.illustrations.map(() => ({ url: "/line-art.jpg", alt: "Контур" })),
+    };
+    const rejectedFile = new File(["heic-bytes"], "photo.heic", { type: "image/heic" });
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: "Разрешени са само изображения (JPEG, PNG, WEBP, AVIF, GIF) или видео (MP4, WEBM, MOV)." }), {
+          status: 400,
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<KitEditForm variantId={variant.id} variant={variant} initialKit={kit} />);
+
+    const coloredLabel = screen.getAllByText("Оцветена версия (за слайдера „преди/след“)")[0];
+    const input = coloredLabel.parentElement!.querySelector("input[type=file]") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [rejectedFile] } });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Разрешени са само изображения");
+    // Only one alert exists (the old copy right above the Save button was
+    // removed) and it sits near the top of the form, not after everything else.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    const nameField = container.querySelector("input[type=text]") as HTMLInputElement;
+    expect(alert.compareDocumentPosition(nameField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
