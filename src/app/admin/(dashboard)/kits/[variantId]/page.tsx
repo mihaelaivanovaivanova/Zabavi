@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { product } from "@/config/site";
+import { boxContentsVideoFallbackSource, product } from "@/config/site";
 import type { ProductVariant } from "@/domain/product/types";
 import { kitRepository } from "@/infrastructure/repositories/kitRepository";
 import { KitEditForm } from "@/components/admin/KitEditForm";
@@ -31,5 +31,25 @@ export default async function AdminKitEditPage({ params }: { params: Promise<{ v
 async function KitEditSection({ variantId, variant }: { variantId: string; variant: ProductVariant }) {
   await connection();
   const kit = await kitRepository.get(variantId);
-  return <KitEditForm variantId={variantId} variant={variant} initialKit={kit} />;
+
+  const fallbackSourceId = boxContentsVideoFallbackSource[variantId];
+  const fallbackVariant = fallbackSourceId ? product.variants.find((candidate) => candidate.id === fallbackSourceId) : undefined;
+  const fallbackKit = fallbackVariant ? await kitRepository.get(fallbackVariant.id) : undefined;
+  const inheritedBoxContentsVideo =
+    fallbackKit?.boxContentsVideoUrl && fallbackVariant
+      ? {
+          url: fallbackKit.boxContentsVideoUrl,
+          thumbnail: fallbackKit.boxContentsVideoThumbnail,
+          fromLabel: fallbackVariant.label,
+        }
+      : null;
+
+  return (
+    <KitEditForm
+      variantId={variantId}
+      variant={variant}
+      initialKit={kit}
+      inheritedBoxContentsVideo={inheritedBoxContentsVideo}
+    />
+  );
 }

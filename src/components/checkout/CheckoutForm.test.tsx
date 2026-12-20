@@ -98,7 +98,7 @@ describe("CheckoutForm — cart integration", () => {
 
     // The variant/quantity picked on the product page are no longer
     // editable in checkout — only shown read-only in the summary sidebar.
-    await waitFor(() => expect(screen.getByText("Извън очертанията")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Зимна тишина")).toBeInTheDocument());
     expect(screen.getByText("× 3")).toBeInTheDocument();
   });
 

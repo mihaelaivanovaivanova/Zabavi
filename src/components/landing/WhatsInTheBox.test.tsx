@@ -99,6 +99,49 @@ describe("WhatsInTheBox", () => {
     expect(video).not.toHaveAttribute("poster");
   });
 
+  it("falls back to christmas-magic's video and thumbnail when winter-silence has none of its own", async () => {
+    mockKitsResponse([
+      { variantId: "winter-silence" },
+      {
+        variantId: "christmas-magic",
+        boxContentsVideoUrl: "/api/uploads/kits/christmas-video.mp4",
+        boxContentsVideoThumbnail: { url: "/api/uploads/kits/christmas-poster.png", alt: "Кадър от видеото" },
+      },
+    ]);
+    const { container } = render(
+      <SelectedVariantProvider defaultVariantId="winter-silence">
+        <WhatsInTheBox />
+      </SelectedVariantProvider>,
+    );
+
+    const video = await waitFor(() => {
+      const element = container.querySelector("video");
+      expect(element).toBeInTheDocument();
+      return element!;
+    });
+    expect(video).toHaveAttribute("src", "/api/uploads/kits/christmas-video.mp4");
+    expect(video).toHaveAttribute("poster", "/api/uploads/kits/christmas-poster.png");
+  });
+
+  it("prefers winter-silence's own video over christmas-magic's once it has one", async () => {
+    mockKitsResponse([
+      { variantId: "winter-silence", boxContentsVideoUrl: "/api/uploads/kits/winter-video.mp4" },
+      { variantId: "christmas-magic", boxContentsVideoUrl: "/api/uploads/kits/christmas-video.mp4" },
+    ]);
+    const { container } = render(
+      <SelectedVariantProvider defaultVariantId="winter-silence">
+        <WhatsInTheBox />
+      </SelectedVariantProvider>,
+    );
+
+    const video = await waitFor(() => {
+      const element = container.querySelector("video");
+      expect(element).toBeInTheDocument();
+      return element!;
+    });
+    expect(video).toHaveAttribute("src", "/api/uploads/kits/winter-video.mp4");
+  });
+
   it("renders the kit's own box-contents list instead of the config default", async () => {
     mockKitsResponse([{ variantId, boxContents: ["Четка номер 2", "Комплект от 8 акварелни капки"] }]);
     render(

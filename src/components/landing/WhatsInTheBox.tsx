@@ -2,7 +2,7 @@
 
 import { Section } from "@/components/ui/Section";
 import { PlaceholderImage } from "@/components/ui/PlaceholderImage";
-import { product } from "@/config/site";
+import { boxContentsVideoFallbackSource, product } from "@/config/site";
 import { useKits } from "@/lib/useKits";
 import { useSelectedVariant } from "@/lib/SelectedVariantContext";
 
@@ -10,8 +10,10 @@ export function WhatsInTheBox() {
   const { selectedVariantId } = useSelectedVariant();
   const { kits } = useKits();
   const kit = kits.find((kit) => kit.variantId === selectedVariantId);
-  const videoUrl = kit?.boxContentsVideoUrl;
-  const thumbnailUrl = kit?.boxContentsVideoThumbnail?.url;
+  const fallbackSourceId = kit ? boxContentsVideoFallbackSource[kit.variantId] : undefined;
+  const fallbackKit = fallbackSourceId ? kits.find((candidate) => candidate.variantId === fallbackSourceId) : undefined;
+  const videoUrl = kit?.boxContentsVideoUrl ?? fallbackKit?.boxContentsVideoUrl;
+  const thumbnailUrl = (kit?.boxContentsVideoThumbnail ?? fallbackKit?.boxContentsVideoThumbnail)?.url;
   const boxContents = kit?.boxContents ?? product.boxContents;
   const boxContentsExtra = kit?.boxContentsExtra ?? [];
 

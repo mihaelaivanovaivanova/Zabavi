@@ -147,7 +147,7 @@ export const product: Product = {
         "QR код с нагледно видео с инструкции и техники за имплементиране",
       ],
     },
-    { id: "winter-silence", label: "Извън очертанията" },
+    { id: "winter-silence", label: "Зимна тишина" },
   ],
   currency: "EUR",
   rating: 5,
@@ -271,6 +271,17 @@ export const checkoutFeatureFlags = {
  * and cart wiring stay in place regardless of what's listed here.
  */
 export const visibleVariantIds: readonly string[] = ["christmas-magic", "winter-silence"];
+
+/**
+ * Temporary: "winter-silence" doesn't have its own "what's in the box" clip
+ * yet, so it shows "christmas-magic"'s instead — display only, both on the
+ * site and in its own admin edit page. Its own `boxContentsVideoUrl` stays
+ * `null` in the database; saving this kit's edit form never writes the
+ * borrowed URL into it. Remove this mapping once a real clip is shot for it.
+ */
+export const boxContentsVideoFallbackSource: Record<string, string> = {
+  "winter-silence": "christmas-magic",
+};
 
 export interface FaqItem {
   question: string;

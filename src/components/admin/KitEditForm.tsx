@@ -155,10 +155,13 @@ export function KitEditForm({
   variantId,
   variant,
   initialKit,
+  inheritedBoxContentsVideo,
 }: {
   variantId: string;
   variant: ProductVariant;
   initialKit: KitDetails;
+  /** Display-only fallback for the preview below when this kit has no video of its own — never written back on save. */
+  inheritedBoxContentsVideo?: { url: string; thumbnail: KitImage | null; fromLabel: string } | null;
 }) {
   const [priceEur, setPriceEur] = useState(initialKit.priceEur !== null ? String(initialKit.priceEur) : "");
   const [compareAtPriceEur, setCompareAtPriceEur] = useState(
@@ -730,11 +733,18 @@ export function KitEditForm({
           <div className="flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-lavender-300 bg-lavender-50">
             {boxContentsVideoUrl ? (
               <video src={boxContentsVideoUrl} controls className="h-full w-full object-cover" />
+            ) : inheritedBoxContentsVideo ? (
+              <video src={inheritedBoxContentsVideo.url} controls className="h-full w-full object-cover" />
             ) : (
               <span className="px-2 text-center text-xs text-lavender-600">Няма видео</span>
             )}
           </div>
           <div className="flex flex-col gap-2">
+            {!boxContentsVideoUrl && inheritedBoxContentsVideo ? (
+              <p className="text-xs text-ink-700">
+                Все още няма собствено видео — на сайта се показва видеото на „{inheritedBoxContentsVideo.fromLabel}“.
+              </p>
+            ) : null}
             <label className="cursor-pointer text-sm font-medium text-burgundy-700 underline underline-offset-4">
               {isUploadingBoxVideo ? "Качване…" : boxContentsVideoUrl ? "Смени видеото" : "Качи видео"}
               <input

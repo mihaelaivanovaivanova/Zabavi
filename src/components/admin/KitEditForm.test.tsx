@@ -10,6 +10,59 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("KitEditForm — inherited box-contents video", () => {
+  it("shows the fallback kit's video and a note when this kit has none of its own, without saving it as this kit's own", async () => {
+    const kit = defaultKitDetails(variant.id);
+    const fetchMock = vi.fn((_url: string, _options?: RequestInit) =>
+      Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(
+      <KitEditForm
+        variantId={variant.id}
+        variant={variant}
+        initialKit={kit}
+        inheritedBoxContentsVideo={{
+          url: "/api/uploads/kits/christmas-video.mp4",
+          thumbnail: null,
+          fromLabel: "Магията на Коледа",
+        }}
+      />,
+    );
+
+    const video = container.querySelector("video");
+    expect(video).toHaveAttribute("src", "/api/uploads/kits/christmas-video.mp4");
+    expect(screen.getByText(/все още няма собствено видео/i)).toBeInTheDocument();
+    expect(screen.getByText(/Магията на Коледа/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Запази" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/admin/kits/${variant.id}`, expect.anything()));
+    const [, options] = fetchMock.mock.calls.find(([url]) => url === `/api/admin/kits/${variant.id}`)!;
+    const body = JSON.parse((options as RequestInit).body as string);
+    expect(body.boxContentsVideoUrl).toBeNull();
+  });
+
+  it("shows no inherited-video note once this kit has its own video", () => {
+    const kit = { ...defaultKitDetails(variant.id), boxContentsVideoUrl: "/api/uploads/kits/own-video.mp4" };
+    render(
+      <KitEditForm
+        variantId={variant.id}
+        variant={variant}
+        initialKit={kit}
+        inheritedBoxContentsVideo={{
+          url: "/api/uploads/kits/christmas-video.mp4",
+          thumbnail: null,
+          fromLabel: "Магията на Коледа",
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/все още няма собствено видео/i)).not.toBeInTheDocument();
+  });
+});
+
 describe("KitEditForm — colored illustration upload", () => {
   it("lets an illustration that already has a line-art photo also get a colored version uploaded, and submits it", async () => {
     const kit = {

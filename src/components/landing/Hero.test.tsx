@@ -92,7 +92,7 @@ describe("Hero — add to cart", () => {
     renderHero();
 
     expect(screen.getByRole("tab", { name: /Магията на Коледа/ })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Извън очертанията/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Зимна тишина/ })).toBeInTheDocument();
   });
 
   it("adds the quantity selected on the price card, not always 1", async () => {
